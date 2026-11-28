@@ -1,0 +1,33 @@
+name: M0 portable core
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and test with sanitizers
+        run: |
+          mkdir -p build
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/audio_probe.c tests/test_audio_probe.c -o build/test_audio_probe
+          ./build/test_audio_probe
+  arm-compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross compiler
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi --no-install-recommends
+      - name: Compile only (not a firmware image)
+        run: |
+          mkdir -p build
+          arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -marm -mfloat-abi=soft -ffreestanding -fno-builtin -Os -Wall -Wextra -Werror -Iinclude -c src/audio_probe.c -o build/audio_probe.o
+          arm-none-eabi-readelf -h build/audio_probe.o
+          arm-none-eabi-size build/audio_probe.o
+      - uses: actions/upload-artifact@v4
+        with:
+          name: M0-arm-object-NOT-FLASHABLE
+          path: build/audio_probe.o
