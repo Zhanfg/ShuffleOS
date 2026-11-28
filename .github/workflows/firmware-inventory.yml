@@ -1,0 +1,26 @@
+name: Original firmware inventory
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/firmware.py
+      - .github/workflows/firmware-inventory.yml
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        family: ['134', '135', '136', 'recovery']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify official package and record archive metadata
+        run: |
+          mkdir -p reports
+          python3 tools/firmware.py ${{ matrix.family }} --download-to "${RUNNER_TEMP}/shuffle-reference" > reports/${{ matrix.family }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inventory-${{ matrix.family }}
+          path: reports/*.json

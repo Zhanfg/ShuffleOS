@@ -15,6 +15,8 @@ jobs:
           mkdir -p build
           cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/audio_probe.c tests/test_audio_probe.c -o build/test_audio_probe
           ./build/test_audio_probe
+      - name: Test read-only research tools
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
   arm-compile:
     runs-on: ubuntu-latest
     steps:
