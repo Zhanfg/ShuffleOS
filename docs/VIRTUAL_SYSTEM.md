@@ -1,0 +1,13 @@
+# Virtual system milestone (not flashable)
+
+The new Rust no_std system provides cooperative event queue and timer, HAL block device/LED/battery contracts, exclusive firmware/USB ownership, bounded FAT32 index, sequence/repeat/shuffle selection, PCM WAV and AIFF decoding, transactional preset DSP and PCM sink. The ARM virt self-test uses a synthetic FAT32 disk with an actual stereo PCM track; changes one sample through the USB command layer and validates rescan and playback. The host test uses a real scratch FAT32 image and sends changed sectors from a second image prepared by mtools, then plays the imported AIFF and compares PCM against the WAV oracle. Neither is an S5L8443 hardware emulator.
+
+Run the CI-built host virtual player over an ordinary FAT32 image (never a device node):
+    virtual_player disk.img
+    virtual_player disk.img 0 output.pcm 0
+
+It enumerates formats but currently plays WAV/AIFF only. Existing five-codec C/Rust session regression remains separate; MP3/FLAC/Opus are not yet wired to this pure Rust System. Unsupported codecs return an error. The player writes interleaved PCM16 to a new file and reports rate/channels, does not use an audio device. The cooperative queue, resume journal, custom ten-band PEQ coefficients, limiter, voice mixing and embedded lyric parser are tested primitives, not yet all wired into System playback. The FAT library is still read-only, while USB command writes are only via the exclusive block-device backend. The MSC command engine accepts bounded complete data phases up to 4096 bytes; real endpoints, BOT reset/stall handling, enumeration, SCSI full conformance and NAND FTL remain outstanding.
+
+The virtual envelope SHUFVRT1 is a length/sequence/CRC32 container; it cannot be booted by the iPod. CI creates a detached Ed25519 signature with an ephemeral test key for a virtual target. The included public key is only for verifying that test package; it is not a production trust root. QEMU ELF and envelope are NOT FLASHABLE. No verified real bootloader, hardware addresses or update persistence. Rust update transaction uses a backend interface; simulated backend tests are not production cryptography, and it is not yet tied to the JSON manifest verifier. Physical boot, signed production updater, USB/DAC/NAND/clock/power drivers are gated by DEVICE_GATE.md.
+
+Offline remaining: native AAC/ALAC/APE/WMA and Vorbis embedded integration, complete runtime orchestration including decoder adapters, FAT32 native write allocation/journaling, persistent index, scheduler and power policy, resampling and HRTF, embedded TTS, full lyric decoding/sync, real client features and full USB transport conformance. No claim that all M1–M6 are complete.

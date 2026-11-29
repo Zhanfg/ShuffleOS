@@ -40,6 +40,7 @@ static int lyric(void *ctx,uint32_t ms,const char *p,size_t n){
     unsigned *v=ctx;if(ms!=1230||n!=2||p[0]!='h'||p[1]!='i')return -1;
     ++*v;return 0;
 }
+extern int shuffle_rs_virtual_selftest(void);
 static int test(void){
     semihost(4,"ABI\n");
     if(shuffle_rs_state_size()!=sizeof(struct shuffle_rs_state)||shuffle_rs_fx_size()!=sizeof(struct shuffle_fx)||shuffle_rs_fat_size()!=sizeof(struct fat32))return 10;
@@ -54,7 +55,11 @@ static int test(void){
     semihost(4,"FX_BASS\n");
     if(fx_init(&fx,FX_BASS)||fx_process(&fx,pcm,out,2,2,44100))return 14;
     semihost(4,"PLAYBACK\n");
-    return playback_fixture_test();
+    if(playback_fixture_test())return 15;
+    semihost(4,"VIRTUAL_SYSTEM\n");
+    if(shuffle_rs_virtual_selftest())return 16;
+    semihost(4,"VIRTUAL_SYSTEM_PASS\n");
+    return 0;
 }
 void sim_main(void){
     unsigned status=(unsigned)test();
