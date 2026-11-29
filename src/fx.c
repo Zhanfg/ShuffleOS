@@ -83,7 +83,7 @@ static const int32_t coeff[2][3][10][5]={
 static int32_t bound(int64_t v,int32_t max){return v>max?max:v< -max?-max:(int32_t)v;}
 static int16_t pcm16(int64_t v){return v>32767?32767:v< -32768?-32768:(int16_t)v;}
 int fx_init(struct shuffle_fx *s,enum fx_preset p){
-    if(!s||p<FX_PURE||p>FX_SPATIAL)return -1;
+    if(!s||(unsigned)p>FX_SPATIAL)return -1;
     *s=(struct shuffle_fx){0};s->preset=p;return 0;
 }
 void fx_reset(struct shuffle_fx *s){if(s){enum fx_preset p=s->preset;(void)fx_init(s,p);}}
@@ -95,7 +95,7 @@ static int32_t biquad(struct fx_history *h,const int32_t *c,int32_t x){
 }
 int fx_process(struct shuffle_fx *s,const int16_t *in,int16_t *out,size_t frames,uint16_t channels,uint32_t rate){
     if(!s||!in||!out||(channels!=1&&channels!=2)||frames>128u/channels||!rate||
-       s->preset<FX_PURE||s->preset>FX_SPATIAL)return -1;
+       (unsigned)s->preset>FX_SPATIAL)return -1;
     if(s->preset==FX_PURE){for(size_t i=0;i<frames*channels;++i)out[i]=in[i];return 0;}
     if(rate!=44100&&rate!=48000)return -1;
     if(s->rate!=rate||s->channels!=channels){fx_reset(s);s->rate=rate;s->channels=channels;}
