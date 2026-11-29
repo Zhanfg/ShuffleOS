@@ -29,6 +29,11 @@ jobs:
             ffmpeg -v error -y -i build/tone.mp3 -f s16le build/reference.pcm
             ./build/test_mp3 build/tone.mp3 build/decoded.pcm "$rate" "$channels"
             python3 tests/compare_pcm.py build/decoded.pcm build/reference.pcm "$rate" "$channels"
+            ffmpeg -v error -y -f lavfi -i "sine=frequency=997:sample_rate=$rate:duration=1" -ac "$channels" -c:a libmp3lame -b:a 96k -write_xing 0 build/raw.mp3
+            ffmpeg -v error -y -i build/raw.mp3 -f s16le build/raw-reference.pcm
+            ./build/test_mp3 build/raw.mp3 build/raw-decoded.pcm "$rate" "$channels"
+            test "$(wc -c < build/raw-decoded.pcm)" = "$(wc -c < build/raw-reference.pcm)"
+            python3 tests/compare_pcm.py build/raw-decoded.pcm build/raw-reference.pcm "$rate" "$channels"
           done
       - name: Test read-only research tools
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
