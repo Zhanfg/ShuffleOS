@@ -13,12 +13,13 @@ a,b=map(load,sys.argv[1:3])
 rate,channels=map(int,sys.argv[3:])
 # FFmpeg trims encoder delay/padding when a Xing/LAME tag is present.
 # minimp3 emits the untrimmed frame stream, including a metadata frame.
-# For these generated 1-second fixtures the excess is bounded by 3 MPEG frames.
+# For these libmp3lame fixtures allow encoder/decoder delay (1105 samples),
+# one Xing frame and up to one frame of alignment padding.
 frame_samples=1152 if rate>=32000 else 576
 assert len(a)%channels==len(b)%channels==0
 excess=(len(a)-len(b))//channels
 print(f"decoded frames={len(a)//channels}, reference={len(b)//channels}, excess={excess}")
-assert 0<=excess<=3*frame_samples
+assert 0<=excess<=1105+2*frame_samples
 # Interior, steady 997 Hz tone. Fit lag over one period and compare amplitude.
 for c in range(channels):
     start=rate//3
