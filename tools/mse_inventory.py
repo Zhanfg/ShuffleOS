@@ -3,6 +3,10 @@ import hashlib
 import plistlib
 import struct
 import zipfile
+try:
+    from .img1_inventory import inspect_img1
+except ImportError:
+    from img1_inventory import inspect_img1
 
 def observations(data):
     # Record only offsets of known short format markers, not binary content.
@@ -76,6 +80,10 @@ def details(archive):
         result["members"].append({"name": name, "sha256": hashlib.sha256(payload).hexdigest(), "marker_offsets": observations(payload) if not name.endswith(".plist") else {}})
         if name == "Firmware.MSE":
             result["mse"] = mse_directory(payload)
+            offsets = {x["stored_offset"] for x in result["mse"].get("sections",[]) if "stored_offset" in x}
+            result["mse"]["img1_candidates"] = [r for off in sorted(offsets) if (r := inspect_img1(payload,off)) is not None]
+        elif name == "Bootloader.rb3" or name.endswith(".dfu"):
+            result["members"][-1]["img1_candidate"] = inspect_img1(payload)
         if name in ("manifest.plist", "Restore.plist"):
             parsed = plistlib.loads(payload)
             if not isinstance(parsed, dict):

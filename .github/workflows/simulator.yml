@@ -1,0 +1,27 @@
+name: ARM bare-metal simulator
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qemu-virt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi qemu-system-arm
+      - name: Build simulation ELF (never flash)
+        run: |
+          mkdir -p build
+          arm-none-eabi-gcc -mcpu=cortex-a5 -marm -mfloat-abi=soft -std=gnu11 -Os -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -nostdlib -Iinclude -Itests -T sim/virt.ld sim/start.S sim/main.c src/player.c src/wav.c -lgcc -o build/sim.elf
+          arm-none-eabi-size build/sim.elf
+      - name: Execute actual ARM instructions in QEMU
+        run: |
+          set -o pipefail
+          timeout 20s qemu-system-arm -M virt -cpu cortex-a15 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -kernel build/sim.elf 2>&1 | tee build/sim.log
+          grep -Fx SHUFFLE_SIM_PASS build/sim.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QEMU-SIMULATION-ONLY
+          path: build/sim.log
