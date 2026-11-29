@@ -31,4 +31,7 @@ with tempfile.TemporaryDirectory() as td:
     dest2=root/"preserve";dest2.mkdir()
     subprocess.run([str(exe),str(src),str(dest2),"0","0"],check=True)
     assert (dest2/"Music"/src.name).read_bytes()==src.read_bytes()
+    preview=exe.with_name("preview-test"+exe.suffix)
+    subprocess.run([str(preview),str(src)],check=True)
+    subprocess.run([str(preview),str(out)],check=True)
     print("Embedded native codec: stereo, compression, original preservation, collision protection PASS",src.stat().st_size,out.stat().st_size)

@@ -1,4 +1,6 @@
 #include "importer.h"
+#include "transfer.h"
+#include <chrono>
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -161,7 +163,14 @@ extern "C" int shuffle_import(const char *source,const char *root,int rate,int a
         fs::path src=fs::u8path(source),base=fs::u8path(root);
         require(fs::is_regular_file(src)&&fs::is_directory(base),"select existing source and destination directory");
         auto music=base/"Music";fs::create_directories(music);
-        TempDir temp(music);fs::path selected=src;std::string decision="preserved";
+#ifdef __ANDROID__
+        // The JNI caller supplies an app-private staging root, never the USB volume.
+        TempDir temp(base);
+#else
+        TempDir temp(fs::temp_directory_path());
+#endif
+        fs::path selected=src;std::string decision="preserved";
+        auto encoding_start=std::chrono::steady_clock::now();
         Audio audio;audio.open(pathstr(src));
         auto id=audio.dec->codec_id;
         if(rate&&id!=AV_CODEC_ID_OPUS&&(audio.lossless()||allow_lossy)){
@@ -176,14 +185,16 @@ extern "C" int shuffle_import(const char *source,const char *root,int rate,int a
         if(copy_lrc)require(!fs::exists(dst_lrc),"destination LRC already exists");
         std::string name=pathstr(dest.filename());
         require(name.size()<cap,"result path too long");
-        // Copy into a staging file, then rename on the target volume. Do not overwrite.
-        auto staged=temp.p/"ready";fs::copy_file(selected,staged);
+        // Transfer the prepared file once; refuse to overwrite existing files.
+        double encode_seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-encoding_start).count();
+        auto staged=selected;
+        TransferStats stats{};
         bool created=false;
         try {
-            // copy_file without overwrite is portable to FAT and prevents existing-file replacement.
-            require(fs::copy_file(staged,dest),"publish failed");created=true;
-            if(copy_lrc)require(fs::copy_file(lrc,dst_lrc),"LRC copy failed");
+            // Exclusive create, flush and readback hash; cleanup on failure.
+            stats=verified_copy(staged,dest);created=true;
+            if(copy_lrc)(void)verified_copy(lrc,dst_lrc);
         }catch(...){if(created){std::error_code ec;fs::remove(dest,ec);}throw;}
-        put(result,cap,name);put(error,errcap,decision);return 0;
+        put(result,cap,name);put(error,errcap,decision+"; source="+std::to_string(fs::file_size(src))+" B; output="+std::to_string(stats.bytes)+" B; prepare="+std::to_string(encode_seconds)+" s; write="+std::to_string(stats.seconds)+" s; SHA-256 verified");return 0;
     }catch(const std::exception &e){put(error,errcap,e.what());return -1;}catch(...){put(error,errcap,"unknown import failure");return -1;}
 }
