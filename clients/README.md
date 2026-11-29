@@ -7,3 +7,5 @@ Build: on GitHub-hosted Actions only in this project. The native-clients workflo
 
 ## UI and localization (alpha.2)
 Android uses native Material Components Material 3 (Java/AppCompat), wallpaper dynamic colors on Android 12+, light/dark theme, system-bar insets and per-file progress. App menu: Language → System / English / 简体中文. Desktop follows OS UI locale, or set SHUFFLE_LANG=en / zh-CN before launching. Windows Win32 and Linux GTK remain native (not Material 3); both have bilingual controls and localized failure summaries. Chinese resource fallback is Simplified Chinese. Codec core unchanged.
+
+Alpha.3 foundation: see [ShuffleStudio scope](../docs/STUDIO.md).

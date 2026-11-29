@@ -12,7 +12,7 @@ for loc in ("values-zh","values-zh-rCN"):
     assert base.keys()==translated.keys(),loc
     assert a==arrays,loc
     for name,value in base.items():
-        assert sorted(re.findall(r"%\d+\$[ds]",value))==sorted(re.findall(r"%\d+\$[ds]",translated[name])),name
+        assert sorted(re.findall(r"%\d+\$(?:\.\d+)?[dsf]",value))==sorted(re.findall(r"%\d+\$(?:\.\d+)?[dsf]",translated[name])),name
 java=(root/"java/org/shuffleos/importer/MainActivity.java").read_text()
 assert set(re.findall(r"R\.string\.(\w+)",java))<=base.keys()
 print("English and Simplified Chinese resource keys, placeholders and Java references: PASS",len(base))
