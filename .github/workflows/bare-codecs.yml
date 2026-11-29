@@ -1,0 +1,69 @@
+name: Five codecs on ARM bare metal
+on:
+  push:
+    paths: ['sim/codec_*','firmware/**','src/**','include/**','third_party/**','.github/workflows/bare-codecs.yml']
+  pull_request:
+    paths: ['sim/codec_*','firmware/**','src/**','include/**','third_party/**','.github/workflows/bare-codecs.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bare-codecs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.85.1 --profile minimal --target armv7a-none-eabi
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libnewlib-dev qemu-system-arm ffmpeg dosfstools mtools
+      - name: Build pinned Opus for bare-metal ARM
+        run: |
+          mkdir -p build
+          curl -fsSL --retry 3 https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz -o build/opus.tar.gz
+          echo '65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1  build/opus.tar.gz' | sha256sum -c -
+          tar -xf build/opus.tar.gz -C build
+          cd build/opus-1.5.2
+          CC=arm-none-eabi-gcc CFLAGS="-Os -mcpu=cortex-a5 -marm -mfloat-abi=soft -mno-unaligned-access -ffunction-sections -fdata-sections" LDFLAGS="--specs=nosys.specs" ./configure --host=arm-none-eabi --enable-fixed-point --disable-shared --disable-extra-programs --disable-doc --disable-rtcd --disable-intrinsics
+          make -j2
+      - name: Cross-link five codecs and migrated Rust core
+        run: |
+          RUSTFLAGS="-C target-cpu=cortex-a5 -C target-feature=-neon,-vfp2,-vfp3,-vfp4" cargo +1.85.1 rustc --manifest-path firmware/Cargo.toml --target armv7a-none-eabi --release --locked --features ffi --crate-type staticlib
+          lib=firmware/target/armv7a-none-eabi/release/libshuffle_core.a
+          common=(-mcpu=cortex-a5 -marm -mfloat-abi=soft -std=gnu11 -Os -ffreestanding -fno-builtin -fno-stack-protector -mno-unaligned-access -fno-merge-constants -ffunction-sections -fdata-sections -nostartfiles --specs=nosys.specs -Iinclude -Ithird_party/minimp3 -Ithird_party/dr_flac -Ibuild/opus-1.5.2/include -T sim/codec_virt.ld -Wl,--gc-sections)
+          arm-none-eabi-gcc "${common[@]}" -DSHUFFLE_RUST_CORE sim/start.S sim/codec_main.c src/rust_bridge.c src/session.c src/player.c src/library.c src/wav.c src/aiff.c src/mp3.c src/flac.c src/opus_stream.c "$lib" build/opus-1.5.2/.libs/libopus.a -lm -o build/codec-sim.elf
+          arm-none-eabi-size build/codec-sim.elf | tee build/codec-size.txt
+      - name: Generate real FAT32 multi-codec fixture
+        run: |
+          truncate -s 64M build/codec.img
+          mkfs.fat -F 32 -s 1 build/codec.img
+          mmd -i build/codec.img ::Music
+          ffmpeg -v error -y -f lavfi -i 'sine=frequency=997:sample_rate=44100:duration=1' -ac 2 -c:a pcm_s16le build/tone.wav
+          for spec in aiff:pcm_s16be mp3:libmp3lame flac:flac opus:libopus m4a:aac; do
+            ext=${spec%:*}; codec=${spec#*:}
+            extra=()
+            if [ "$ext" = mp3 ]; then extra=(-write_xing 0 -b:a 128k); fi
+            ffmpeg -v error -y -i build/tone.wav -c:a "$codec" "${extra[@]}" "build/tone.$ext"
+          done
+          for ext in wav aiff mp3 flac opus m4a; do
+            mcopy -i build/codec.img "build/tone.$ext" "::Music/Tone.$ext"
+            ffmpeg -v error -y -i "build/tone.$ext" -f s16le "build/ref-$ext.pcm"
+          done
+      - name: Execute on ARM QEMU virt without Linux
+        run: |
+          set -o pipefail
+          timeout 90s qemu-system-arm -M virt -cpu cortex-a15 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -kernel build/codec-sim.elf 2>&1 | tee build/codec-sim.log
+          grep -Fx BARE_CODECS_PASS build/codec-sim.log
+      - name: Compare actual PCM to FFmpeg
+        run: |
+          for ext in wav aiff flac; do cmp "build/ref-$ext.pcm" "build/bare-$ext.pcm"; done
+          for ext in mp3 opus; do
+            test "$(wc -c < "build/ref-$ext.pcm")" = "$(wc -c < "build/bare-$ext.pcm")"
+            rate=44100; if [ "$ext" = opus ]; then rate=48000; fi
+            python3 tests/compare_pcm.py "build/bare-$ext.pcm" "build/ref-$ext.pcm" "$rate" 2
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: five-codec-arm-virt-NOT-FLASHABLE
+          path: |
+            build/codec-sim.elf
+            build/codec-size.txt
+            build/codec-sim.log
