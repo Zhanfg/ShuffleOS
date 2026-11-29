@@ -7,6 +7,12 @@ pub mod lyrics;
 pub mod player;
 pub mod fat;
 pub mod fx;
+pub mod hal;
+pub mod kernel;
+pub mod library;
+pub mod wave;
+pub mod mix;
+pub mod update;
 #[cfg(feature = "ffi")]
 mod ffi;
 
