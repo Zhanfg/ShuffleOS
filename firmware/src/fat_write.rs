@@ -82,10 +82,14 @@ pub fn create(v:&Volume,d:&mut impl BlockDevice,name:&[u8;11],payload:&[u8],scra
     d.flush()?;
     // Mark free-count hints unknown before modifying allocation metadata.
     let fsinfo=u32::from(le16(&boot[48..]));let backup=u32::from(le16(&boot[50..]));
-    for info in [fsinfo,backup.checked_add(fsinfo).unwrap_or(u32::MAX)]{
+    let infos=[fsinfo,backup.checked_add(fsinfo).unwrap_or(u32::MAX)];
+    let mut hints=[None;2];
+    for (i,&info) in infos.iter().enumerate(){
         if info==0||info>=reserved{continue}
         let mut b=[0;512];read(v,d,info,&mut b)?;
         if le32(&b)==0x41615252&&le32(&b[484..])==0x61417272&&le32(&b[508..])==0xaa550000{
+            let previous=le32(&b[488..]);
+            if previous<=v.clusters&&previous>=required as u32{hints[i]=Some(previous-required as u32);}
             b[488..496].fill(0xff);write(v,d,info,&b)?;
         }
     }
@@ -110,6 +114,14 @@ pub fn create(v:&Volume,d:&mut impl BlockDevice,name:&[u8;11],payload:&[u8],scra
     b[offset+28..offset+32].copy_from_slice(&(payload.len() as u32).to_le_bytes());
     if terminator{b[offset+32]=0;}
     write(v,d,slot,&b)?;d.flush()?;
+    // Restore only previously valid free-count hints, after directory commit.
+    for (i,&info) in infos.iter().enumerate(){
+        if let Some(free)=hints[i]{
+            let mut b=[0;512];read(v,d,info,&mut b)?;
+            b[488..492].copy_from_slice(&free.to_le_bytes());write(v,d,info,&b)?;
+        }
+    }
+    d.flush()?;
     let file=v.find(d,name)?.ok_or(Error::Io)?;
     let mut at=0;let mut chunk=[0;512];
     while at<payload.len(){let n=(payload.len()-at).min(512);v.read(d,file,at as u32,&mut chunk[..n])?;

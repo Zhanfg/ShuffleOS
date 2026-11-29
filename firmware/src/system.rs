@@ -32,6 +32,18 @@ impl<D:BlockDevice,const N:usize> System<D,N>{
         if self.owner()!=Owner::Usb{return Err(Error::Invalid)}
         self.msc.execute(&mut self.disk,cbw,out,input)
     }
+    /// Fail closed on any write error, since allocation metadata may have been
+    /// partially committed. A fresh independent filesystem check is required.
+    pub fn create_root_file(&mut self,name:&[u8;11],data:&[u8],scratch:&mut[u32])->Result<(),Error>{
+        if self.owner()!=Owner::Firmware{return Err(Error::Invalid)}
+        let v=self.volume.ok_or(Error::Invalid)?;
+        self.volume=None;self.index.clear();
+        if let Err(e)=crate::fat_write::create(&v,&mut self.disk,name,data,scratch){
+            self.ownership.fault();return Err(e)
+        }
+        if let Err(e)=self.rescan(){self.ownership.fault();return Err(e)}
+        Ok(())
+    }
     pub fn open(&mut self,preset:u32)->Result<Session<'_,D>,Error>{
         if self.owner()!=Owner::Firmware{return Err(Error::Invalid)}
         let track=*self.index.tracks().get(self.order.current().ok_or(Error::Invalid)?).ok_or(Error::Bounds)?;
