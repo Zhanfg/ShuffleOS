@@ -163,12 +163,13 @@ extern "C" int shuffle_import(const char *source,const char *root,int rate,int a
         fs::path src=fs::u8path(source),base=fs::u8path(root);
         require(fs::is_regular_file(src)&&fs::is_directory(base),"select existing source and destination directory");
         auto music=base/"Music";fs::create_directories(music);
-        #ifdef __ANDROID__
+#ifdef __ANDROID__
         // The JNI caller supplies an app-private staging root, never the USB volume.
         TempDir temp(base);
 #else
         TempDir temp(fs::temp_directory_path());
-#endiffs::path selected=src;std::string decision="preserved";
+#endif
+        fs::path selected=src;std::string decision="preserved";
         auto encoding_start=std::chrono::steady_clock::now();
         Audio audio;audio.open(pathstr(src));
         auto id=audio.dec->codec_id;
@@ -184,13 +185,13 @@ extern "C" int shuffle_import(const char *source,const char *root,int rate,int a
         if(copy_lrc)require(!fs::exists(dst_lrc),"destination LRC already exists");
         std::string name=pathstr(dest.filename());
         require(name.size()<cap,"result path too long");
-        // Copy into a staging file, then rename on the target volume. Do not overwrite.
+        // Transfer the prepared file once; refuse to overwrite existing files.
         double encode_seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-encoding_start).count();
         auto staged=selected;
         TransferStats stats{};
         bool created=false;
         try {
-            // copy_file without overwrite is portable to FAT and prevents existing-file replacement.
+            // Exclusive create, flush and readback hash; cleanup on failure.
             stats=verified_copy(staged,dest);created=true;
             if(copy_lrc)(void)verified_copy(lrc,dst_lrc);
         }catch(...){if(created){std::error_code ec;fs::remove(dest,ec);}throw;}
