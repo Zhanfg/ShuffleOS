@@ -1,7 +1,7 @@
 name: Native importer test builds
 on:
   push:
-    branches: [main, 'm0/native-importer', 'm1/native-md3-i18n']
+    branches: [main, 'm0/native-importer', 'm1/native-md3-i18n', 'm1/studio-foundation']
     paths:
       - 'clients/**'
       - '.github/workflows/native-clients.yml'
