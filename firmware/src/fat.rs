@@ -1,34 +1,58 @@
-//! Read-only FAT32 with bounded walks and UTF-8 VFAT names. No heap.
+//! Read-only FAT16/FAT32, native 512/4096-byte logical sectors, bounded VFAT walks.
 use crate::Error;
-pub trait Sectors {fn read(&mut self,lba:u32,out:&mut [u8;512])->Result<(),Error>;}
+pub const MAX_SECTOR:usize=4096;
+pub trait Sectors {
+    fn sector_size(&self)->usize{512}
+    // Legacy 512-byte interface. Native 4K backends override read_sector.
+    fn read(&mut self,_lba:u32,_out:&mut[u8;512])->Result<(),Error>{Err(Error::Unsupported)}
+    fn read_sector(&mut self,lba:u32,out:&mut[u8])->Result<(),Error>{
+        if self.sector_size()!=512{return Err(Error::Unsupported)}
+        self.read(lba,out.try_into().map_err(|_|Error::Bounds)?)
+    }
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum Kind{Fat16,Fat32}
 #[derive(Clone,Copy,Debug)]
-pub struct Volume{pub(crate) base:u32,pub(crate) total:u32,pub(crate) fat:u32,pub(crate) data:u32,pub(crate) clusters:u32,pub(crate) root:u32,pub(crate) spc:u8}
+pub struct Volume{pub(crate) base:u32,pub(crate) total:u32,pub(crate) fat:u32,pub(crate) data:u32,pub(crate) clusters:u32,pub(crate) root:u32,pub(crate) spc:u8,pub(crate) bps:u16,pub(crate) kind:Kind,pub(crate) root_sectors:u32}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct File{pub first:u32,pub size:u32}
 fn u16le(b:&[u8],i:usize)->u16{u16::from_le_bytes([b[i],b[i+1]])}
 fn u32le(b:&[u8],i:usize)->u32{u32::from_le_bytes([b[i],b[i+1],b[i+2],b[i+3]])}
 impl Volume{
+    pub fn kind(&self)->Kind{self.kind}
+    pub fn sector_size(&self)->usize{usize::from(self.bps)}
     pub fn mount(dev:&mut impl Sectors,base:u32,count:u32)->Result<Self,Error>{
         if count==0||base.checked_add(count-1).is_none(){return Err(Error::Bounds)}
-        let mut b=[0;512];dev.read(base,&mut b)?;
-        let total=u32le(&b,32);let reserved=u32::from(u16le(&b,14));let fats=u32::from(b[16]);
-        let sz=u32le(&b,36);let spc=b[13];let root=u32le(&b,44);
-        if b[510..]!=[0x55,0xaa]||u16le(&b,11)!=512||!spc.is_power_of_two()||spc>128||
-          reserved==0||!(1..=2).contains(&fats)||sz==0||total==0||total>count||
-          [17,19,22,42].iter().any(|&i|u16le(&b,i)!=0){return Err(Error::Invalid)}
-        let data=reserved.checked_add(fats.checked_mul(sz).ok_or(Error::Bounds)?).ok_or(Error::Bounds)?;
+        let bps=dev.sector_size();if !matches!(bps,512|4096){return Err(Error::Unsupported)}
+        let mut buf=[0;MAX_SECTOR];let b=&mut buf[..bps];dev.read_sector(base,b)?;
+        let short_total=u32::from(u16le(b,19));let long_total=u32le(b,32);
+        let total=if short_total!=0{short_total}else{long_total};
+        let reserved=u32::from(u16le(b,14));let fats=u32::from(b[16]);let spc=b[13];
+        let sz16=u32::from(u16le(b,22));let root_entries=u32::from(u16le(b,17));
+        let sz=if sz16!=0{sz16}else{u32le(b,36)};
+        if b[510..512]!=[0x55,0xaa]||usize::from(u16le(b,11))!=bps||!spc.is_power_of_two()||spc>128||
+          reserved==0||!(1..=2).contains(&fats)||sz==0||total==0||total>count{return Err(Error::Invalid)}
+        let root_sectors=(root_entries*32).div_ceil(bps as u32);
+        let root_start=reserved.checked_add(fats.checked_mul(sz).ok_or(Error::Bounds)?).ok_or(Error::Bounds)?;
+        let data=root_start.checked_add(root_sectors).ok_or(Error::Bounds)?;
         if data>=total{return Err(Error::Invalid)}
         let clusters=(total-data)/u32::from(spc);
-        if !(65525..=0x0ffffff5).contains(&clusters)||u64::from(sz)*128<u64::from(clusters)+2{return Err(Error::Invalid)}
-        let flags=u16le(&b,40);let active=if flags&128!=0{u32::from(flags&15)}else{0};
-        if active>=fats{return Err(Error::Invalid)}
-        let v=Self{base,total,fat:reserved+active*sz,data,clusters,root,spc};
-        if !v.valid(root){return Err(Error::Invalid)}Ok(v)
+        let (kind,root,active,width)=if (4085..65525).contains(&clusters){
+            if sz16==0||root_entries==0||root_entries*32%bps as u32!=0{return Err(Error::Invalid)}
+            (Kind::Fat16,root_start,0,2)
+        }else if (65525..=0x0ffffff5).contains(&clusters){
+            if sz16!=0||root_entries!=0||short_total!=0||u16le(b,42)!=0{return Err(Error::Invalid)}
+            let flags=u16le(b,40);let active=if flags&128!=0{u32::from(flags&15)}else{0};
+            (Kind::Fat32,u32le(b,44),active,4)
+        }else{return Err(Error::Unsupported)};
+        if active>=fats||u64::from(sz)*((bps/width) as u64)<u64::from(clusters)+2{return Err(Error::Invalid)}
+        let v=Self{base,total,fat:reserved+active*sz,data,clusters,root,spc,bps:bps as u16,kind,root_sectors};
+        if kind==Kind::Fat32&&!v.valid(root){return Err(Error::Invalid)}Ok(v)
     }
-    fn valid(&self,c:u32)->bool{c>=2&&c-2<self.clusters&&c<0x0ffffff0}
-    fn sector(&self,dev:&mut impl Sectors,off:u32,b:&mut [u8;512])->Result<(),Error>{
-        if off>=self.total{return Err(Error::Bounds)}
-        dev.read(self.base.checked_add(off).ok_or(Error::Bounds)?,b)
+    fn valid(&self,c:u32)->bool{c>=2&&c-2<self.clusters&&c<if self.kind==Kind::Fat16{0xfff0}else{0x0ffffff0}}
+    fn sector(&self,dev:&mut impl Sectors,off:u32,b:&mut [u8])->Result<(),Error>{
+        if off>=self.total||b.len()!=self.sector_size()||dev.sector_size()!=b.len(){return Err(Error::Bounds)}
+        dev.read_sector(self.base.checked_add(off).ok_or(Error::Bounds)?,b)
     }
     fn start(&self,c:u32)->Result<u32,Error>{
         if !self.valid(c){return Err(Error::Invalid)}
@@ -36,14 +60,19 @@ impl Volume{
     }
     fn next(&self,dev:&mut impl Sectors,c:u32)->Result<Option<u32>,Error>{
         if !self.valid(c){return Err(Error::Invalid)}
-        let mut b=[0;512];self.sector(dev,self.fat.checked_add(c/128).ok_or(Error::Bounds)?,&mut b)?;
-        let v=u32le(&b,(c%128) as usize*4)&0x0fffffff;
-        if v>=0x0ffffff8{Ok(None)}else if self.valid(v){Ok(Some(v))}else{Err(Error::Invalid)}
+        let width=if self.kind==Kind::Fat16{2}else{4};
+        let entries=(self.sector_size()/width) as u32;
+        let mut buf=[0;MAX_SECTOR];let b=&mut buf[..self.sector_size()];
+        self.sector(dev,self.fat.checked_add(c/entries).ok_or(Error::Bounds)?,b)?;
+        let at=(c%entries) as usize*width;
+        let (v,eoc)=if width==2{(u32::from(u16le(b,at)),0xfff8)}else{(u32le(b,at)&0x0fffffff,0x0ffffff8)};
+        if v>=eoc{Ok(None)}else if self.valid(v){Ok(Some(v))}else{Err(Error::Invalid)}
     }
+
     pub fn read(&self,dev:&mut impl Sectors,file:File,mut off:u32,mut out:&mut [u8])->Result<(),Error>{
         if off>file.size||out.len()> (file.size-off) as usize{return Err(Error::Bounds)}
         if out.is_empty(){return Ok(())}
-        let bytes=u32::from(self.spc)*512;if bytes==0{return Err(Error::Invalid)}
+        let bps=u32::from(self.bps);let bytes=u32::from(self.spc)*bps;if bytes==0{return Err(Error::Invalid)}
         let mut skip=off/bytes;let mut chain=Chain::new(file.first);
         if skip>=self.clusters{return Err(Error::Bounds)}
         for _ in 0..self.clusters{
@@ -51,8 +80,8 @@ impl Volume{
             if skip==0{
                 let mut at=off%bytes;
                 while !out.is_empty()&&at<bytes{
-                    let mut b=[0;512];self.sector(dev,start+at/512,&mut b)?;
-                    let pos=(at%512) as usize;let n=out.len().min(512-pos);
+                    let mut buf=[0;MAX_SECTOR];let b=&mut buf[..bps as usize];self.sector(dev,start+at/bps,b)?;
+                    let pos=(at%bps) as usize;let n=out.len().min(bps as usize-pos);
                     out[..n].copy_from_slice(&b[pos..pos+n]);out=&mut out[n..];at+=n as u32;
                 }
                 if out.is_empty(){return Ok(())}off=0;
@@ -65,19 +94,23 @@ impl Volume{
         w.dir(self,dev,self.root,0,0,&mut visit)
     }
     pub fn find(&self,dev:&mut impl Sectors,name:&[u8;11])->Result<Option<File>,Error>{
+        let fixed=self.kind==Kind::Fat16;
         let mut c=Chain::new(self.root);
-        for _ in 0..self.clusters.min(4096){
-            for i in 0..u32::from(self.spc){
-                let mut b=[0;512];self.sector(dev,self.start(c.current)?+i,&mut b)?;
+        for _ in 0..if fixed{1}else{self.clusters.min(4096)}{
+            let start=if fixed{self.root}else{self.start(c.current)?};
+            let count=if fixed{self.root_sectors}else{u32::from(self.spc)};
+            for i in 0..count{
+                let mut buf=[0;MAX_SECTOR];let b=&mut buf[..self.sector_size()];self.sector(dev,start+i,b)?;
                 for e in b.chunks_exact(32){
                     if e[0]==0{return Ok(None)}
                     if e[0]==0xe5||e[11]==15||e[11]&0x18!=0||&e[..11]!=name{continue}
-                    let f=entry(e);if f.size!=0&&!self.valid(f.first){return Err(Error::Invalid)}return Ok(Some(f))
+                    let f=entry(self.kind,e);if f.size!=0&&!self.valid(f.first){return Err(Error::Invalid)}return Ok(Some(f))
                 }
             }
-            if !c.advance(self,dev)?{return Ok(None)}
+            if fixed||!c.advance(self,dev)?{return Ok(None)}
         }Err(Error::Cycle)
     }
+
 }
 struct Chain{current:u32,slow:Option<u32>,fast:Option<u32>}
 impl Chain{
@@ -91,7 +124,7 @@ impl Chain{
         }Ok(true)
     }
 }
-fn entry(e:&[u8])->File{File{first:((u32::from(u16le(e,20))<<16)|u32::from(u16le(e,26)))&0x0fffffff,size:u32le(e,28)}}
+fn entry(kind:Kind,e:&[u8])->File{let hi=if kind==Kind::Fat32{u32::from(u16le(e,20))<<16}else{0};File{first:(hi|u32::from(u16le(e,26)))&0x0fffffff,size:u32le(e,28)}}
 struct Lfn{units:[u16;260],expect:usize,total:usize,sum:u8,active:bool}
 impl Lfn{
     fn new()->Self{Self{units:[0;260],expect:0,total:0,sum:0,active:false}}
@@ -131,11 +164,14 @@ fn short(e:&[u8],out:&mut [u8])->Result<usize,Error>{
 struct Walker{path:[u8;2048],ancestors:[u32;8],seen:u32}
 impl Walker{
     fn dir(&mut self,v:&Volume,d:&mut impl Sectors,root:u32,depth:usize,plen:usize,visit:&mut impl FnMut(&[u8],File)->i32)->Result<i32,Error>{
-        if depth>=8||!v.valid(root)||self.ancestors[..depth].contains(&root){return Err(Error::Cycle)}
-        self.ancestors[depth]=root;let mut chain=Chain::new(root);let mut lfn=Lfn::new();
-        for _ in 0..v.clusters.min(4096){
-            for i in 0..u32::from(v.spc){
-                let mut b=[0;512];v.sector(d,v.start(chain.current)?+i,&mut b)?;
+        let fixed=depth==0&&v.kind==Kind::Fat16;
+        if depth>=8||(!fixed&&!v.valid(root))||self.ancestors[..depth].contains(&root){return Err(Error::Cycle)}
+        self.ancestors[depth]=if fixed{0}else{root};let mut chain=Chain::new(root);let mut lfn=Lfn::new();
+        for _ in 0..if fixed{1}else{v.clusters.min(4096)}{
+            let start=if fixed{root}else{v.start(chain.current)?};
+            let count=if fixed{v.root_sectors}else{u32::from(v.spc)};
+            for i in 0..count{
+                let mut buf=[0;MAX_SECTOR];let b=&mut buf[..v.sector_size()];v.sector(d,start+i,b)?;
                 for e in b.chunks_exact(32){
                     if e[0]==0{return Ok(0)}
                     if e[0]==0xe5{lfn.active=false;continue}
@@ -147,13 +183,13 @@ impl Walker{
                     let rest=&mut self.path[plen+1..2047];
                     let len=lfn.name(e,rest).or_else(|_|short(e,rest))?;
                     lfn.active=false;let end=plen+1+len;self.path[end]=0;
-                    let f=entry(e);
+                    let f=entry(v.kind,e);
                     let r=if e[11]&16!=0{self.dir(v,d,f.first,depth+1,end,visit)?}
                     else{if f.size!=0&&!v.valid(f.first){return Err(Error::Invalid)}visit(&self.path[..end],f)};
                     if r!=0{return Ok(r)}
                 }
             }
-            if !chain.advance(v,d)?{return Ok(0)}
+            if fixed||!chain.advance(v,d)?{return Ok(0)}
         }Err(Error::Cycle)
     }
 }

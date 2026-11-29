@@ -52,6 +52,7 @@ fn find_slot(v:&Volume,d:&mut impl BlockDevice,name:&[u8;11])->Result<(u32,usize
 /// Failure after a write may orphan clusters; caller must stop writes and run
 /// an independent filesystem check. Never call on a host-owned volume.
 pub fn create(v:&Volume,d:&mut impl BlockDevice,name:&[u8;11],payload:&[u8],scratch:&mut[u32])->Result<(),Error>{
+    if v.kind()!=crate::fat::Kind::Fat32||v.sector_size()!=512||d.sector_size()!=512{return Err(Error::Unsupported)}
     if !valid_name(name)||payload.len()>u32::MAX as usize{return Err(Error::Invalid)}
     let (slot,offset,terminator)=find_slot(v,d,name)?;
     let cluster_bytes=usize::from(v.spc)*512;

@@ -68,7 +68,7 @@ impl Sectors for Dev{
 }
 impl CFat{
     fn parts(&self)->Option<(Volume,Dev)>{
-        Some((Volume{base:self.base,total:self.total,fat:self.fat,data:self.data,clusters:self.clusters,root:self.root,spc:self.spc},Dev(self.read?,self.ctx)))
+        Some((Volume{base:self.base,total:self.total,fat:self.fat,data:self.data,clusters:self.clusters,root:self.root,spc:self.spc,bps:512,kind:crate::fat::Kind::Fat32,root_sectors:0},Dev(self.read?,self.ctx)))
     }
 }
 #[no_mangle]
@@ -77,7 +77,7 @@ pub extern "C" fn shuffle_rs_fat_size()->usize{core::mem::size_of::<CFat>()}
 pub unsafe extern "C" fn shuffle_rs_fat_mount(out:*mut CFat,read:Option<Sector>,ctx:*mut c_void,base:u32,count:u32)->i32{
     let Some(r)=read else{return -1};if out.is_null(){return -1}
     match Volume::mount(&mut Dev(r,ctx),base,count){
-        Ok(v)=>{unsafe{out.write(CFat{read,ctx,base:v.base,total:v.total,fat:v.fat,data:v.data,clusters:v.clusters,root:v.root,spc:v.spc})};0},Err(_)=>-1
+        Ok(v) if v.kind()==crate::fat::Kind::Fat32=>{unsafe{out.write(CFat{read,ctx,base:v.base,total:v.total,fat:v.fat,data:v.data,clusters:v.clusters,root:v.root,spc:v.spc})};0},_=>-1
     }
 }
 #[no_mangle]

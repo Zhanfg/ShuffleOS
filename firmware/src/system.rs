@@ -37,6 +37,7 @@ impl<D:BlockDevice,const N:usize> System<D,N>{
     pub fn create_root_file(&mut self,name:&[u8;11],data:&[u8],scratch:&mut[u32])->Result<(),Error>{
         if self.owner()!=Owner::Firmware{return Err(Error::Invalid)}
         let v=self.volume.ok_or(Error::Invalid)?;
+        if v.kind()!=crate::fat::Kind::Fat32||v.sector_size()!=512{return Err(Error::Unsupported)}
         self.volume=None;self.index.clear();
         if let Err(e)=crate::fat_write::create(&v,&mut self.disk,name,data,scratch){
             self.ownership.fault();return Err(e)
