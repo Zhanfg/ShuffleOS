@@ -3,6 +3,11 @@ on:
   push:
     paths:
       - src/opus_stream.c
+      - src/session.c
+      - include/shuffle/session.h
+      - tests/test_session.c
+      - src/library.c
+      - src/fat32.c
       - include/shuffle/opus_stream.h
       - tests/test_opus.c
       - tests/compare_pcm.py
@@ -10,6 +15,11 @@ on:
   pull_request:
     paths:
       - src/opus_stream.c
+      - src/session.c
+      - include/shuffle/session.h
+      - tests/test_session.c
+      - src/library.c
+      - src/fat32.c
       - include/shuffle/opus_stream.h
       - tests/test_opus.c
       - tests/compare_pcm.py
@@ -26,7 +36,7 @@ jobs:
         target: [host, arm]
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg gcc-arm-linux-gnueabi libc6-dev-armel-cross qemu-user
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg gcc-arm-linux-gnueabi libc6-dev-armel-cross qemu-user dosfstools mtools
       - name: Build pinned fixed-point libopus
         run: |
           mkdir -p build
@@ -60,3 +70,25 @@ jobs:
             python3 -c 'from pathlib import Path; p=Path("build/tone.opus"); b=bytearray(p.read_bytes()); b[22]^=1; Path("build/bad.opus").write_bytes(b)'
             "${runner[@]}" ./build/test_opus build/bad.opus reject
           done
+      - name: Integrated FAT32 music session
+        run: |
+          inc=build/opus-1.5.2/include
+          lib=build/opus-1.5.2/.libs/libopus.a
+          sources=(src/session.c src/library.c src/fat32.c src/opus_stream.c src/player.c src/wav.c src/aiff.c src/mp3.c src/flac.c tests/test_session.c)
+          includes=(-Iinclude -Ithird_party/minimp3 -Ithird_party/dr_flac -I"$inc")
+          if [ "${{ matrix.target }}" = arm ]; then
+            arm-linux-gnueabi-gcc -static -mcpu=cortex-a5 -mfloat-abi=soft -O2 "${includes[@]}" "${sources[@]}" "$lib" -lm -o build/session
+            runner=(qemu-arm -cpu cortex-a15)
+          else
+            cc -std=c11 -fsanitize=address,undefined "${includes[@]}" "${sources[@]}" "$lib" -lm -o build/session
+            runner=()
+          fi
+          truncate -s 64M build/session.img
+          mkfs.fat -F 32 -s 1 build/session.img
+          mmd -i build/session.img ::Music
+          for spec in wav:pcm_s16le aiff:pcm_s16be mp3:libmp3lame flac:flac opus:libopus m4a:aac; do
+            ext=${spec%:*}; codec=${spec#*:}
+            ffmpeg -v error -y -f lavfi -i 'sine=frequency=997:sample_rate=44100:duration=1' -ac 2 -c:a "$codec" "build/track.$ext"
+            mcopy -i build/session.img "build/track.$ext" "::Music/Track.$ext"
+          done
+          "${runner[@]}" ./build/session build/session.img
