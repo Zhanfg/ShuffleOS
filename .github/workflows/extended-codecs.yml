@@ -4,11 +4,19 @@ on:
     paths:
       - .github/workflows/extended-codecs.yml
       - tools/reference_codecs.sh
+      - reference/**
+      - tests/test_ref_library.c
+      - src/library.c
+      - src/fat32.c
       - docs/EXTENDED_CODECS.md
   pull_request:
     paths:
       - .github/workflows/extended-codecs.yml
       - tools/reference_codecs.sh
+      - reference/**
+      - tests/test_ref_library.c
+      - src/library.c
+      - src/fat32.c
       - docs/EXTENDED_CODECS.md
   workflow_dispatch:
 permissions:
@@ -19,7 +27,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg gcc-arm-linux-gnueabi libc6-dev-armel-cross qemu-user make
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg gcc-arm-linux-gnueabi libc6-dev-armel-cross qemu-user make dosfstools mtools
       - name: Build pinned LGPL reference decoder
         run: |
           mkdir -p build/ffmpeg
@@ -33,6 +41,26 @@ jobs:
           arm-linux-gnueabi-size ffmpeg
       - name: Reference decode tests
         run: bash tools/reference_codecs.sh
+      - name: Extended formats through FAT32 and common playback engine
+        run: |
+          arm-linux-gnueabi-gcc -static -mcpu=cortex-a5 -mfloat-abi=soft -O2 -Iinclude -Ireference -Ibuild/ffmpeg reference/ffmpeg_pull.c src/fat32.c src/library.c src/player.c src/wav.c tests/test_ref_library.c -Wl,--start-group build/ffmpeg/libavformat/libavformat.a build/ffmpeg/libavcodec/libavcodec.a build/ffmpeg/libswresample/libswresample.a build/ffmpeg/libavutil/libavutil.a -Wl,--end-group -lm -pthread -latomic -o build/ref-session
+          truncate -s 64M build/reference/library.img
+          mkfs.fat -F 32 -s 1 build/reference/library.img
+          mmd -i build/reference/library.img ::Music
+          for f in aac.m4a aac.aac alac.m4a vorbis.ogg wma.wma sample.ape; do
+            mcopy -i build/reference/library.img "build/reference/$f" "::Music/$f"
+          done
+          qemu-arm -cpu cortex-a15 build/ref-session build/reference/library.img | tee -a build/reference/report.txt
+          for f in aac.m4a aac.aac alac.m4a vorbis.ogg wma.wma sample.ape; do
+            extra=()
+            if [[ "$f" == sample.ape ]]; then extra=(-t 1); fi
+            ffmpeg -v error -y -i "build/reference/$f" "${extra[@]}" -map 0:a:0 -c:a pcm_s16le -f s16le build/reference/oracle.pcm
+            if [[ "$f" == alac.m4a || "$f" == sample.ape ]]; then
+              cmp "build/reference/$f.pcm" build/reference/oracle.pcm
+            else
+              python3 tests/compare_pcm.py "build/reference/$f.pcm" build/reference/oracle.pcm 44100 2
+            fi
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: extended-codec-reference-metadata
