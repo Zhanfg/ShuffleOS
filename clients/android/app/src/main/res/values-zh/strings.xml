@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ShuffleImport</string>
+    <string name="subtitle">为 Shuffle 导入音乐</string>
+    <string name="intro">将音乐直接导入选定的存储卷，原始文件不会被修改。</string>
+    <string name="source_section">音乐文件</string>
+    <string name="source_hint">选择一个或多个音频文件。</string>
+    <string name="select_files">选择音乐</string>
+    <string name="selected_files">已选择 %1$d 个文件</string>
+    <string name="destination_section">目标存储</string>
+    <string name="destination_hint">选择已挂载的 iPod 或测试文件夹，音乐将写入 Music/。</string>
+    <string name="select_destination">选择目标存储</string>
+    <string name="destination_selected">已选择目标存储</string>
+    <string name="quality_section">音质设置</string>
+    <string name="quality_hint">Opus VBR 可减少空间占用，同时保留原始声道数。</string>
+    <string name="quality_label">压缩档位</string>
+    <string name="preserve">保留原始文件</string>
+    <string name="hifi_plus">Hi-Fi+ · 192 kbps</string>
+    <string name="hifi">高音质 · 160 kbps</string>
+    <string name="balanced">均衡 · 128 kbps</string>
+    <string name="compact">紧凑 · 96 kbps</string>
+    <string name="ultra">极限容量 · 64 kbps</string>
+    <string name="lossy">允许对有损音乐再次编码</string>
+    <string name="lossy_hint">默认关闭，避免二次有损编码。</string>
+    <string name="import_music">开始导入</string>
+    <string name="ready">等待导入</string>
+    <string name="working">正在导入 %1$d / %2$d，请保持存储连接</string>
+    <string name="done">成功导入 %1$d / %2$d 个文件</string>
+    <string name="failed_file">%1$s：%2$s</string>
+    <string name="error_name">无法读取文件名</string>
+    <string name="error_list">无法读取目标目录</string>
+    <string name="error_dir">无法创建 Music 文件夹</string>
+    <string name="error_stream">无法打开存储数据流</string>
+    <string name="error_cache">无法创建临时目录</string>
+    <string name="error_native">导入失败：格式不支持、音频损坏或读写异常</string>
+    <string name="error_output">未找到转换后的文件</string>
+    <string name="error_exists">目标文件已存在：%1$s</string>
+    <string name="error_create">无法创建目标文件</string>
+    <string name="error_write">写入失败</string>
+    <string name="error_generic">存储或导入操作失败</string>
+    <string name="busy">正在导入，请稍候</string>
+    <string name="language">语言</string>
+    <string name="system_language">跟随系统</string>
+    <string name="english">English</string>
+    <string name="chinese">简体中文</string>
+    <string name="language_title">应用语言</string>
+    <string name="dismiss">取消</string>
+    <string name="status_section">导入状态</string>
+    <string-array name="quality_profiles">
+        <item>@string/preserve</item>
+        <item>@string/hifi_plus</item>
+        <item>@string/hifi</item>
+        <item>@string/balanced</item>
+        <item>@string/compact</item>
+        <item>@string/ultra</item>
+    </string-array>
+</resources>

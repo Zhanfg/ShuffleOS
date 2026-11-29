@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ShuffleImport</string>
+    <string name="subtitle">Music for your Shuffle</string>
+    <string name="intro">Import music directly to the selected storage volume. Your original files stay unchanged.</string>
+    <string name="source_section">Music files</string>
+    <string name="source_hint">Choose one or more audio files.</string>
+    <string name="select_files">Select music</string>
+    <string name="selected_files">%1$d file(s) selected</string>
+    <string name="destination_section">Destination</string>
+    <string name="destination_hint">Choose the mounted iPod or a test folder. Files go into Music/.</string>
+    <string name="select_destination">Select destination</string>
+    <string name="destination_selected">Destination selected</string>
+    <string name="quality_section">Audio quality</string>
+    <string name="quality_hint">Opus VBR saves space while retaining the original channel count.</string>
+    <string name="quality_label">Compression profile</string>
+    <string name="preserve">Preserve original</string>
+    <string name="hifi_plus">Hi-Fi+ · 192 kbps</string>
+    <string name="hifi">Hi-Fi · 160 kbps</string>
+    <string name="balanced">Balanced · 128 kbps</string>
+    <string name="compact">Compact · 96 kbps</string>
+    <string name="ultra">Ultra · 64 kbps</string>
+    <string name="lossy">Allow re-encoding lossy music</string>
+    <string name="lossy_hint">Off by default to avoid additional quality loss.</string>
+    <string name="import_music">Import music</string>
+    <string name="ready">Ready to import</string>
+    <string name="working">Importing %1$d / %2$d · keep the storage connected</string>
+    <string name="done">%1$d / %2$d imported successfully</string>
+    <string name="failed_file">%1$s: %2$s</string>
+    <string name="error_name">File name unavailable</string>
+    <string name="error_list">Cannot list destination</string>
+    <string name="error_dir">Cannot create Music folder</string>
+    <string name="error_stream">Storage stream unavailable</string>
+    <string name="error_cache">Cannot create temporary folder</string>
+    <string name="error_native">Import failed: unsupported format, invalid audio or I/O error</string>
+    <string name="error_output">Missing native output</string>
+    <string name="error_exists">Destination already exists: %1$s</string>
+    <string name="error_create">Cannot create output file</string>
+    <string name="error_write">Write failed</string>
+    <string name="error_generic">Storage or import operation failed</string>
+    <string name="busy">Import in progress</string>
+    <string name="language">Language</string>
+    <string name="system_language">Follow system</string>
+    <string name="english">English</string>
+    <string name="chinese">简体中文</string>
+    <string name="language_title">App language</string>
+    <string name="dismiss">Cancel</string>
+    <string name="status_section">Import status</string>
+    <string-array name="quality_profiles">
+        <item>@string/preserve</item>
+        <item>@string/hifi_plus</item>
+        <item>@string/hifi</item>
+        <item>@string/balanced</item>
+        <item>@string/compact</item>
+        <item>@string/ultra</item>
+    </string-array>
+</resources>
