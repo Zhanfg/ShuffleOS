@@ -1,6 +1,6 @@
 //! Native AIFF PCM16/24 decoder, not AIFC. Sample rates are integer Hz.
 use crate::{Error,wave::Source,player::{Block,Decoder}};
-pub struct Aiff<S>{source:S,offset:u32,remaining:u32,rate:u32,channels:u16,bits:u16}
+pub struct Aiff<S>{source:S,offset:u32,remaining:u32,start:u32,total:u32,rate:u32,channels:u16,bits:u16}
 fn u16be(b:&[u8])->u16{u16::from_be_bytes([b[0],b[1]])}
 fn u32be(b:&[u8])->u32{u32::from_be_bytes([b[0],b[1],b[2],b[3]])}
 fn rate80(p:&[u8])->Result<u32,Error>{
@@ -44,7 +44,13 @@ impl<S:Source> Aiff<S>{
         let (channels,frames,bits,rate)=comm.ok_or(Error::Invalid)?;let (offset,available)=data.ok_or(Error::Invalid)?;
         let remaining=frames.checked_mul(u32::from(channels)*u32::from(bits/8)).ok_or(Error::Bounds)?;
         if remaining!=available{return Err(Error::Invalid)}
-        Ok(Self{source,offset,remaining,rate,channels,bits})
+        Ok(Self{source,offset,remaining,start:offset,total:remaining,rate,channels,bits})
+    }
+    pub fn rate(&self)->u32{self.rate}
+    pub fn seek(&mut self,frame:u64)->Result<(),Error>{
+        let bytes=frame.checked_mul(u64::from(self.channels)*u64::from(self.bits/8)).ok_or(Error::Bounds)?;
+        if bytes>u64::from(self.total){return Err(Error::Bounds)}
+        self.offset=self.start+bytes as u32;self.remaining=self.total-bytes as u32;Ok(())
     }
 }
 impl<S:Source> Decoder for Aiff<S>{

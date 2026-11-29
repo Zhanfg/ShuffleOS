@@ -1,7 +1,7 @@
 //! PCM16 WAV reader over an arbitrary bounded source.
 use crate::{Error,player::{Block,Decoder}};
 pub trait Source{fn size(&self)->u32;fn read(&mut self,offset:u32,out:&mut[u8])->Result<(),Error>;}
-pub struct Wave<S>{source:S,offset:u32,remaining:u32,rate:u32,channels:u16}
+pub struct Wave<S>{source:S,offset:u32,remaining:u32,start:u32,total:u32,rate:u32,channels:u16}
 fn u16le(b:&[u8])->u16{u16::from_le_bytes([b[0],b[1]])}
 fn u32le(b:&[u8])->u32{u32::from_le_bytes([b[0],b[1],b[2],b[3]])}
 impl<S:Source> Wave<S>{
@@ -34,7 +34,13 @@ impl<S:Source> Wave<S>{
         if off!=end{return Err(Error::Capacity)}
         let (channels,rate)=fmt.ok_or(Error::Invalid)?;let (offset,remaining)=data.ok_or(Error::Invalid)?;
         if remaining% (u32::from(channels)*2)!=0{return Err(Error::Invalid)}
-        Ok(Self{source,offset,remaining,rate,channels})
+        Ok(Self{source,offset,remaining,start:offset,total:remaining,rate,channels})
+    }
+    pub fn rate(&self)->u32{self.rate}
+    pub fn seek(&mut self,frame:u64)->Result<(),Error>{
+        let bytes=frame.checked_mul(u64::from(self.channels)*2).ok_or(Error::Bounds)?;
+        if bytes>u64::from(self.total){return Err(Error::Bounds)}
+        self.offset=self.start+bytes as u32;self.remaining=self.total-bytes as u32;Ok(())
     }
 }
 impl<S:Source> Decoder for Wave<S>{

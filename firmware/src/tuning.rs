@@ -17,6 +17,7 @@ impl Band{
 }
 #[derive(Clone,Copy,Default)]
 struct History{x1:i32,x2:i32,y1:i32,y2:i32}
+#[derive(Clone,Copy)]
 pub struct Eq{bands:[Band;10],count:usize,h:[[History;10];2],rate:u32,channels:u16,preamp:u16,ceiling:i32}
 impl Eq{
     pub fn new(bands:&[Band],rate:u32,preamp:u16,ceiling:i16)->Result<Self,Error>{
@@ -24,6 +25,8 @@ impl Eq{
         let mut bank=[Band::BYPASS;10];for (i,&b) in bands.iter().enumerate(){b.validate()?;bank[i]=b;}
         Ok(Self{bands:bank,count:bands.len(),h:[[History::default();10];2],rate,channels:0,preamp,ceiling:i32::from(ceiling)})
     }
+    pub fn rate(&self)->u32{self.rate}
+    pub fn reset(&mut self){self.h=[[History::default();10];2];self.channels=0;}
     pub fn process(&mut self,pcm:&mut[i16],channels:u16,rate:u32)->Result<(),Error>{
         let n=usize::from(channels);
         if !matches!(n,1|2)||pcm.len()%n!=0||rate!=self.rate{return Err(Error::Invalid)}
