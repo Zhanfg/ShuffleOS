@@ -1,7 +1,7 @@
 name: Native importer test builds
 on:
   push:
-    branches: [main, 'm0/native-importer']
+    branches: [main, 'm0/native-importer', 'm1/native-md3-i18n']
     paths:
       - 'clients/**'
       - '.github/workflows/native-clients.yml'
@@ -26,6 +26,10 @@ jobs:
           cmake -S clients/native -B build/native-linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DCODEC_PREFIX="$PWD/build/native-deps"
           cmake --build build/native-linux -j2
           python3 clients/test_native.py build/native-linux/import-test
+          python3 clients/test_i18n.py
+          c++ -std=c++17 clients/native/test_i18n.cpp -o build/test-i18n
+          SHUFFLE_LANG=en build/test-i18n
+          SHUFFLE_LANG=zh-CN build/test-i18n
           ldd build/native-linux/ShuffleImport
           if ldd build/native-linux/ShuffleImport | grep -Ei 'libavcodec|libavformat|libswresample|libavutil|libopus'; then exit 1; fi
       - name: Package candidate and corresponding source
@@ -83,6 +87,9 @@ jobs:
           cmake -S clients/native -B build/native-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCODEC_PREFIX="$(cygpath -m "$PWD/build/native-deps")"
           cmake --build build/native-win -j2
           python clients/test_native.py build/native-win/import-test.exe
+          g++ -std=c++17 clients/native/test_i18n.cpp -o build/test-i18n.exe
+          SHUFFLE_LANG=en build/test-i18n.exe
+          SHUFFLE_LANG=zh-CN build/test-i18n.exe
           objdump -p build/native-win/ShuffleImport.exe | grep 'DLL Name'
           if objdump -p build/native-win/ShuffleImport.exe | grep -Ei 'DLL Name:.*(avcodec|avformat|swresample|avutil|opus|libgcc|libstdc\+\+|winpthread)'; then exit 1; fi
       - name: Package native Windows candidate
