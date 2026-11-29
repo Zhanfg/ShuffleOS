@@ -1,0 +1,22 @@
+name: Smart import and voice
+on:
+  push:
+    paths:
+      - tools/smart_import.py
+      - tests/smart_import_test.py
+      - .github/workflows/smart-import.yml
+  pull_request:
+    paths:
+      - tools/smart_import.py
+      - tests/smart_import_test.py
+      - .github/workflows/smart-import.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  importer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng python3-mutagen
+      - run: /usr/bin/python3 -m unittest discover -s tests -p smart_import_test.py -v
