@@ -24,3 +24,5 @@ MP3 streaming decoder and generic PCM interface: [docs/MP3.md](docs/MP3.md).
 FLAC decoder and read-only FAT32 prototype: [docs/STORAGE_FLAC.md](docs/STORAGE_FLAC.md).
 
 Native-rate PCM and AIFF: [docs/PCM_RATES.md](docs/PCM_RATES.md).
+
+See [integrated music session](docs/SESSION.md), [extended reference codecs](docs/EXTENDED_CODECS.md), and [music library](docs/LIBRARY.md).
