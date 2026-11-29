@@ -15,6 +15,10 @@ pub mod mix;
 pub mod update;
 pub mod msc;
 pub mod system;
+pub mod journal;
+pub mod boot;
+pub mod tuning;
+pub mod metadata;
 #[cfg(feature = "ffi")]
 mod ffi;
 
