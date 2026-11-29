@@ -1,0 +1,46 @@
+name: FLAC storage and ARM codec execution
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  codecs-storage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg dosfstools mtools gcc-arm-linux-gnueabi libc6-dev-armel-cross qemu-user gcc-arm-none-eabi libnewlib-dev
+      - name: Host sanitizer and ARM Linux builds
+        run: |
+          mkdir -p build
+          cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -Iinclude -Ithird_party/dr_flac src/flac.c src/player.c src/wav.c tests/test_flac.c -o build/test_flac
+          cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Iinclude src/fat32.c tests/test_fat32.c -o build/test_fat32
+          arm-linux-gnueabi-gcc -static -mcpu=cortex-a5 -mfloat-abi=soft -O2 -Iinclude -Ithird_party/dr_flac src/flac.c src/player.c src/wav.c tests/test_flac.c -o build/arm-flac
+          arm-linux-gnueabi-gcc -static -mcpu=cortex-a5 -mfloat-abi=soft -O2 -Iinclude -Ithird_party/minimp3 src/mp3.c src/player.c src/wav.c tests/test_mp3.c -o build/arm-mp3
+          arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -mfloat-abi=soft -Os -ffreestanding -Iinclude -Ithird_party/dr_flac -c src/flac.c -o build/flac.o
+          arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -mfloat-abi=soft -Os -ffreestanding -Wall -Wextra -Werror -Iinclude -c src/fat32.c -o build/fat32.o
+          arm-none-eabi-size build/flac.o build/fat32.o
+      - name: Exact FLAC PCM comparison and ARM MP3 execution
+        run: |
+          for spec in 44100:2 48000:1; do
+            rate=${spec%:*}; channels=${spec#*:}
+            ffmpeg -v error -y -f lavfi -i "sine=frequency=997:sample_rate=$rate:duration=1" -ac "$channels" -c:a flac build/tone.flac
+            ffmpeg -v error -y -i build/tone.flac -f s16le build/reference.pcm
+            ./build/test_flac build/tone.flac build/host.pcm "$rate" "$channels"
+            qemu-arm -cpu cortex-a15 build/arm-flac build/tone.flac build/arm.pcm "$rate" "$channels"
+            cmp build/reference.pcm build/host.pcm
+            cmp build/reference.pcm build/arm.pcm
+            ffmpeg -v error -y -f lavfi -i "sine=frequency=997:sample_rate=$rate:duration=1" -ac "$channels" -c:a libmp3lame -b:a 96k -write_xing 0 build/tone.mp3
+            ffmpeg -v error -y -i build/tone.mp3 -f s16le build/reference.pcm
+            qemu-arm -cpu cortex-a15 build/arm-mp3 build/tone.mp3 build/arm.pcm "$rate" "$channels"
+            test "$(wc -c < build/arm.pcm)" = "$(wc -c < build/reference.pcm)"
+            python3 tests/compare_pcm.py build/arm.pcm build/reference.pcm "$rate" "$channels"
+          done
+      - name: Real FAT32 disk image read
+        run: |
+          truncate -s 64M build/disk.img
+          mkfs.fat -F 32 -s 1 build/disk.img
+          ffmpeg -v error -y -f lavfi -i "sine=frequency=997:duration=1" -c:a pcm_s16le build/track.wav
+          mcopy -i build/disk.img build/track.wav ::TRACK.WAV
+          ./build/test_fat32 build/disk.img build/track.wav
