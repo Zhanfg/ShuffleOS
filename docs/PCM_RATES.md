@@ -1,0 +1,5 @@
+# Source sample rate and AIFF
+
+Decoder output is interleaved PCM16, mono or stereo, with the source rate carried per block. No universal sample-rate or bitrate conversion is currently implemented. WAV and AIFF accept integer rates up to 384 kHz in software. That is a parser limit, not a DAC capability. FLAC and MP3 have codec-specific limits. The actual S5L8443 audio clock, DAC and analog output rates remain unverified. The output driver must negotiate supported rates, with a future explicit resampler for unsupported rates; it must not silently change playback speed.
+
+Native AIFF: uncompressed signed big-endian PCM16/24, integral 80-bit extended sample rate, bounded chunk scan, SSND offset, no heap. PCM24 is truncated to PCM16, not bit-perfect at 24 bits. AIFC, block-aligned SSND, fractional rates and multichannel are rejected. No actual hardware playback. Tests compare output against FFmpeg on host and ARM Linux QEMU, with 44.1/48/96/192 kHz fixtures and invalid file boundaries. ARM freestanding object compilation is also verified.

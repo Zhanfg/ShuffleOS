@@ -14,6 +14,12 @@ jobs:
       - name: Host sanitizer and ARM Linux builds
         run: |
           mkdir -p build
+          cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Iinclude src/aiff.c tests/test_aiff_bounds.c -o build/test_aiff_bounds
+          ./build/test_aiff_bounds
+          cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Iinclude src/aiff.c src/player.c src/wav.c tests/test_aiff.c -o build/test_aiff
+          arm-linux-gnueabi-gcc -static -mcpu=cortex-a5 -mfloat-abi=soft -O2 -Iinclude src/aiff.c src/player.c src/wav.c tests/test_aiff.c -o build/arm-aiff
+          arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -mfloat-abi=soft -Os -ffreestanding -Wall -Wextra -Werror -Iinclude -c src/aiff.c -o build/aiff.o
+          arm-none-eabi-size build/aiff.o
           cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -Iinclude -Ithird_party/dr_flac src/flac.c src/player.c src/wav.c tests/test_flac.c -o build/test_flac
           cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Iinclude src/fat32.c tests/test_fat32.c -o build/test_fat32
           arm-linux-gnueabi-gcc -static -mcpu=cortex-a5 -mfloat-abi=soft -O2 -Iinclude -Ithird_party/dr_flac src/flac.c src/player.c src/wav.c tests/test_flac.c -o build/arm-flac
@@ -36,6 +42,17 @@ jobs:
             qemu-arm -cpu cortex-a15 build/arm-mp3 build/tone.mp3 build/arm.pcm "$rate" "$channels"
             test "$(wc -c < build/arm.pcm)" = "$(wc -c < build/reference.pcm)"
             python3 tests/compare_pcm.py build/arm.pcm build/reference.pcm "$rate" "$channels"
+          done
+      - name: AIFF native-rate exact PCM comparison
+        run: |
+          for spec in 44100:2:16 48000:1:16 96000:2:24 192000:1:24; do
+            IFS=: read -r rate channels bits <<< "$spec"
+            ffmpeg -v error -y -f lavfi -i "sine=frequency=997:sample_rate=$rate:duration=1" -ac "$channels" -c:a "pcm_s${bits}be" build/tone.aiff
+            ffmpeg -v error -y -i build/tone.aiff -f s16le build/reference.pcm
+            ./build/test_aiff build/tone.aiff build/host.pcm "$rate" "$channels"
+            qemu-arm -cpu cortex-a15 build/arm-aiff build/tone.aiff build/arm.pcm "$rate" "$channels"
+            cmp build/reference.pcm build/host.pcm
+            cmp build/reference.pcm build/arm.pcm
           done
       - name: Real FAT32 disk image read
         run: |

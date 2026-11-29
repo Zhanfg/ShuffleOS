@@ -22,3 +22,5 @@ PCM playback pipeline and ARM QEMU verification: [docs/PLAYBACK.md](docs/PLAYBAC
 MP3 streaming decoder and generic PCM interface: [docs/MP3.md](docs/MP3.md).
 
 FLAC decoder and read-only FAT32 prototype: [docs/STORAGE_FLAC.md](docs/STORAGE_FLAC.md).
+
+Native-rate PCM and AIFF: [docs/PCM_RATES.md](docs/PCM_RATES.md).
