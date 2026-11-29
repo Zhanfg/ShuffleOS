@@ -16,6 +16,18 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg dosfstools mtools
       - name: Rust safe core tests
         run: cargo +1.85.1 test --manifest-path firmware/Cargo.toml --locked
+      - name: Integrated virtual disk and USB command test
+        run: |
+          mkdir -p build
+          truncate -s 64M build/virtual.img
+          mkfs.fat -F 32 -s 1 build/virtual.img
+          mmd -i build/virtual.img ::Music ::Voice
+          ffmpeg -v error -y -f lavfi -i 'sine=frequency=997:sample_rate=44100:duration=1' -ac 2 -c:a pcm_s16le build/virtual.wav
+          ffmpeg -v error -y -i build/virtual.wav -f s16le build/virtual.pcm
+          mcopy -i build/virtual.img build/virtual.wav '::Music/First.wav'
+          mcopy -i build/virtual.img build/virtual.wav '::Music/音乐.wav'
+          mcopy -i build/virtual.img build/virtual.wav '::Voice/First.wav'
+          SHUFFLE_VIRTUAL_DISK="$PWD/build/virtual.img" SHUFFLE_VIRTUAL_PCM="$PWD/build/virtual.pcm" cargo +1.85.1 test --manifest-path firmware/Cargo.toml --locked --test virtual_device -- --nocapture
       - name: Mixed C/Rust core with original fixtures
         run: |
           mkdir -p build

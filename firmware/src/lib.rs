@@ -13,6 +13,8 @@ pub mod library;
 pub mod wave;
 pub mod mix;
 pub mod update;
+pub mod msc;
+pub mod system;
 #[cfg(feature = "ffi")]
 mod ffi;
 
