@@ -1,0 +1,535 @@
+{
+  "file": "iPod_134.1.0.1.ipsw",
+  "sha1": "099f85ee4cbddc5a06355a875eeddb3a4cfa7e91",
+  "sha256": "99e7cb085185f947d8120a5c281cee601383b7a44dd30b22dd7890a5a360da9e",
+  "size": 1811475,
+  "members": [
+    {
+      "name": "Firmware.MSE",
+      "size": 2916352
+    },
+    {
+      "name": "Bootloader.rb3",
+      "size": 133459
+    },
+    {
+      "name": "manifest.plist",
+      "size": 566
+    }
+  ],
+  "verified_against_public_catalog": true,
+  "details": {
+    "members": [
+      {
+        "name": "Firmware.MSE",
+        "sha256": "a382e9a0add840cc129bb7bf966d7d924ddc33b11f81cb4e28a138ea5861996e",
+        "marker_offsets": {
+          "DNAN": [
+            0,
+            40,
+            80,
+            120,
+            160,
+            200,
+            240,
+            280,
+            320,
+            360,
+            400,
+            440
+          ],
+          "8443": [
+            8192,
+            158967,
+            163840,
+            351879
+          ],
+          "soso": [
+            44
+          ],
+          "2.0": [
+            8196,
+            163844
+          ]
+        }
+      },
+      {
+        "name": "Bootloader.rb3",
+        "sha256": "e0c56eed041663a8bd96eae2d2dad2fb5af3ab28f2d096646b62999182e3a133",
+        "marker_offsets": {
+          "8443": [
+            0,
+            130679
+          ],
+          "2.0": [
+            4
+          ]
+        },
+        "img1_candidate": {
+          "magic": "8443",
+          "version": "2.0",
+          "format": 3,
+          "candidate_offset": 0,
+          "entry_field": 0,
+          "body_length_field": 129260,
+          "data_length_field": 132435,
+          "certificate_offset_field": 129392,
+          "certificate_length_field": 3043,
+          "body_length_within_remaining_file": true,
+          "verified_signature": false
+        }
+      },
+      {
+        "name": "manifest.plist",
+        "sha256": "0172e9164a7a3445d44804253f7f6adfc56ac3494523f549e033257bb26c7cf7",
+        "marker_offsets": {}
+      }
+    ],
+    "mse": {
+      "status": "recognized_records",
+      "directory_offset": 0,
+      "layout": "nand_at_zero",
+      "sections": [
+        {
+          "target": "NAND",
+          "name": "disk",
+          "record_offset": 0,
+          "stored_offset": 8192,
+          "stored_length": 149459,
+          "raw_values": [
+            0,
+            8192,
+            149459,
+            2718298112,
+            0,
+            0,
+            540672,
+            7144912
+          ],
+          "individual_values_within_file": true
+        },
+        {
+          "target": "NAND",
+          "name": "osos",
+          "record_offset": 40,
+          "stored_offset": 163840,
+          "stored_length": 186723,
+          "raw_values": [
+            0,
+            163840,
+            186723,
+            2718277632,
+            0,
+            0,
+            540672,
+            7144912
+          ],
+          "individual_values_within_file": true
+        },
+        {
+          "target": "NAND",
+          "name": "aacl",
+          "record_offset": 80,
+          "stored_offset": 356352,
+          "stored_length": 131072,
+          "raw_values": [
+            0,
+            356352,
+            131072,
+            0,
+            0,
+            3411289,
+            0,
+            7144912
+          ],
+          "individual_values_within_file": true
+        },
+        {
+          "target": "NAND",
+          "name": "acel",
+          "record_offset": 120,
+          "stored_offset": 491520,
+          "stored_length": 131072,
+          "raw_values": [
+            0,
+            491520,
+            131072,
+            0,
+            0,
+            2029429,
+            0,
+            7144912
+          ],
+          "individual_values_within_file": true
+        },
+        {
+          "target": "NAND",
+          "name": "alac",
+          "record_offset": 160,
+          "stored_offset": 626688,
+          "stored_length": 131072,
+          "raw_values": [
+            0,
+            626688,
+            131072,
+            0,
+            0,
+            672421,
+            0,
+            7144912
+          ],
+          "individual_values_within_file": true
+        },
+        {
+          "target": "NAND",
+          "name": "mp3d",
+          "record_offset": 200,
+          "stored_offset": 761856,
+          "stored_length": 131072,
+          "raw_values": [
+            0,
+            761856,
+            131072,
+            0,
+            0,
+            1912760,
+            0,
+            7144912
+          ],
+          "individual_values_within_file": true
+        },
+        {
+          "target": "NAND",
+          "name": "bn00",
+          "record_offset": 240,
+          "stored_offset": 897024,
+          "stored_length": 71024,
+          "raw_values": [
+            0,
+            897024,
+            71024,
+            0,
+            0,
+            7617691,
+            0,
+            7144912
+          ],
+          "individual_values_within_file": true
+        },
+        {
+          "target": "NAND",
+          "name": "en00",
+          "record_offset": 280,
+          "stored_offset": 974848,
+          "stored_length": 48160,
+          "raw_values": [
+            0,
+            974848,
+            48160,
+            0,
+            0,
+            4133322,
+            0,
+            7144912
+          ],
+          "individual_values_within_file": true
+        },
+        {
+          "target": "NAND",
+          "name": "ev00",
+          "record_offset": 320,
+          "stored_offset": 1028096,
+          "stored_length": 109140,
+          "raw_values": [
+            0,
+            1028096,
+            109140,
+            0,
+            0,
+            14471459,
+            0,
+            7144912
+          ],
+          "individual_values_within_file": true
+        },
+        {
+          "target": "NAND",
+          "name": "ev01",
+          "record_offset": 360,
+          "stored_offset": 1142784,
+          "stored_length": 129218,
+          "raw_values": [
+            0,
+            1142784,
+            129218,
+            0,
+            0,
+            17075294,
+            0,
+            7144912
+          ],
+          "individual_values_within_file": true
+        },
+        {
+          "target": "NAND",
+          "name": "audi",
+          "record_offset": 400,
+          "stored_offset": 1277952,
+          "stored_length": 1597440,
+          "raw_values": [
+            0,
+            1277952,
+            1597440,
+            0,
+            0,
+            171203331,
+            0,
+            2144403464
+          ],
+          "individual_values_within_file": true
+        },
+        {
+          "target": "NAND",
+          "name": "uiss",
+          "record_offset": 440,
+          "stored_offset": 2879488,
+          "stored_length": 30852,
+          "raw_values": [
+            0,
+            2879488,
+            30852,
+            0,
+            0,
+            2711672,
+            0,
+            7144912
+          ],
+          "individual_values_within_file": true
+        }
+      ],
+      "audio_evidence": {
+        "aacl": {
+          "offset": 356352,
+          "length": 131072,
+          "sha256": "fd348996a311196d94f55030eec1236692062a878b44f6c02981dd73a05e54aa",
+          "entropy": 3.0264,
+          "window_entropy_min": -0.0,
+          "window_entropy_max": 7.7622,
+          "zero_bytes": 92373,
+          "ff_bytes": 1257,
+          "marker_counts": {
+            "7f454c46": 0,
+            "38343433322e30": 0,
+            "52494646": 0,
+            "4f676753": 0,
+            "664c6143": 0,
+            "534d31": 0,
+            "736d31": 0,
+            "494433": 0
+          },
+          "classification": "unverified",
+          "structure": {
+            "nonzero_extent": 121053,
+            "trailing_zero_bytes": 10019,
+            "nonzero_words": 12585,
+            "words_high_byte_zero": 3879,
+            "words_high_byte_ff": 300,
+            "lane_nonzero_counts": [
+              3142,
+              3152,
+              3145,
+              3146
+            ],
+            "isa_identified": false
+          }
+        },
+        "acel": {
+          "offset": 491520,
+          "length": 131072,
+          "sha256": "f694d7525e3a4144d4a957830e206ebdc77c6c5eaf5c317ee5aebceda82c840b",
+          "entropy": 1.6936,
+          "window_entropy_min": -0.0,
+          "window_entropy_max": 6.5974,
+          "zero_bytes": 110837,
+          "ff_bytes": 2109,
+          "marker_counts": {
+            "7f454c46": 0,
+            "38343433322e30": 0,
+            "52494646": 0,
+            "4f676753": 0,
+            "664c6143": 0,
+            "534d31": 0,
+            "736d31": 0,
+            "494433": 0
+          },
+          "classification": "unverified",
+          "structure": {
+            "nonzero_extent": 109263,
+            "trailing_zero_bytes": 21809,
+            "nonzero_words": 6539,
+            "words_high_byte_zero": 1623,
+            "words_high_byte_ff": 739,
+            "lane_nonzero_counts": [
+              1644,
+              1632,
+              1644,
+              1619
+            ],
+            "isa_identified": false
+          }
+        },
+        "alac": {
+          "offset": 626688,
+          "length": 131072,
+          "sha256": "18a6a058576493fc98a0221ebbe0934ca8324762f8ada68eaff2d03439b855c7",
+          "entropy": 0.8756,
+          "window_entropy_min": -0.0,
+          "window_entropy_max": 5.0186,
+          "zero_bytes": 121091,
+          "ff_bytes": 1041,
+          "marker_counts": {
+            "7f454c46": 0,
+            "38343433322e30": 0,
+            "52494646": 0,
+            "4f676753": 0,
+            "664c6143": 0,
+            "534d31": 0,
+            "736d31": 0,
+            "494433": 0
+          },
+          "classification": "unverified",
+          "structure": {
+            "nonzero_extent": 117002,
+            "trailing_zero_bytes": 14070,
+            "nonzero_words": 3273,
+            "words_high_byte_zero": 691,
+            "words_high_byte_ff": 264,
+            "lane_nonzero_counts": [
+              819,
+              820,
+              817,
+              817
+            ],
+            "isa_identified": false
+          }
+        },
+        "mp3d": {
+          "offset": 761856,
+          "length": 131072,
+          "sha256": "e045c04df800144791d04a1bf12d90b8e0a861ee2c532226c2e8226af45dc829",
+          "entropy": 1.9238,
+          "window_entropy_min": -0.0,
+          "window_entropy_max": 5.0555,
+          "zero_bytes": 107716,
+          "ff_bytes": 1228,
+          "marker_counts": {
+            "7f454c46": 0,
+            "38343433322e30": 0,
+            "52494646": 0,
+            "4f676753": 0,
+            "664c6143": 0,
+            "534d31": 0,
+            "736d31": 0,
+            "494433": 0
+          },
+          "classification": "unverified",
+          "structure": {
+            "nonzero_extent": 111194,
+            "trailing_zero_bytes": 19878,
+            "nonzero_words": 7876,
+            "words_high_byte_zero": 2889,
+            "words_high_byte_ff": 276,
+            "lane_nonzero_counts": [
+              1985,
+              1959,
+              1970,
+              1962
+            ],
+            "isa_identified": false
+          }
+        },
+        "audi": {
+          "offset": 1277952,
+          "length": 1597440,
+          "sha256": "fa73f4d44ba4a3d13f6becbcb0c6e19d553a377172c21228d4b2b2d9a5d373a1",
+          "entropy": 6.3145,
+          "window_entropy_min": -0.0,
+          "window_entropy_max": 7.7074,
+          "zero_bytes": 380052,
+          "ff_bytes": 91340,
+          "marker_counts": {
+            "7f454c46": 0,
+            "38343433322e30": 0,
+            "52494646": 29,
+            "4f676753": 0,
+            "664c6143": 0,
+            "534d31": 0,
+            "736d31": 0,
+            "494433": 0
+          },
+          "classification": "unverified",
+          "structure": {
+            "nonzero_extent": 1595988,
+            "trailing_zero_bytes": 1452,
+            "nonzero_words": 324307,
+            "words_high_byte_zero": 38020,
+            "words_high_byte_ff": 42380,
+            "lane_nonzero_counts": [
+              81065,
+              81111,
+              81079,
+              81052
+            ],
+            "isa_identified": false
+          }
+        }
+      },
+      "img1_candidates": [
+        {
+          "magic": "8443",
+          "version": "2.0",
+          "format": 3,
+          "candidate_offset": 8192,
+          "entry_field": 0,
+          "body_length_field": 149360,
+          "data_length_field": 152531,
+          "certificate_offset_field": 149488,
+          "certificate_length_field": 3043,
+          "body_length_within_remaining_file": true,
+          "verified_signature": false
+        },
+        {
+          "magic": "8443",
+          "version": "2.0",
+          "format": 3,
+          "candidate_offset": 163840,
+          "entry_field": 0,
+          "body_length_field": 186616,
+          "data_length_field": 189795,
+          "certificate_offset_field": 186752,
+          "certificate_length_field": 3043,
+          "body_length_within_remaining_file": true,
+          "verified_signature": false
+        }
+      ]
+    },
+    "manifest.plist_schema": {
+      "FirmwarePayload": {
+        "BootloaderName": "str",
+        "BuildID": "int",
+        "FamilyID": "int",
+        "FirmwareName": "str",
+        "UpdaterFamilyID": "int",
+        "VisibleBuildID": "int"
+      }
+    },
+    "manifest.plist": {
+      "BuildID": 16875520,
+      "VisibleBuildID": 16875520,
+      "FirmwareName": "Firmware.MSE",
+      "FamilyID": 133,
+      "UpdaterFamilyID": 134,
+      "BootloaderName": "Bootloader.rb3"
+    }
+  }
+}

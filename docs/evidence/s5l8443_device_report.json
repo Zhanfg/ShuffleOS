@@ -1,0 +1,264 @@
+{
+  "usb_devices": [
+    {
+      "vid": "05ac",
+      "pid": "1303",
+      "mode": "normal",
+      "status": "OK",
+      "pnp_class": "USB",
+      "friendly_name": "USB 大容量存储设备",
+      "sanitized_instance_id": "USB\\VID_05AC&PID_1303\\<REDACTED>"
+    }
+  ],
+  "disks": [
+    {
+      "disk_number": 2,
+      "friendly_name": "Apple iPod",
+      "manufacturer": "Apple",
+      "model": "iPod",
+      "firmware_revision": "2.70",
+      "bus_type": "USB",
+      "size": 2018496512,
+      "logical_sector_size": 4096,
+      "physical_sector_size": 4096,
+      "partition_style": "MBR",
+      "operational_status": "Online",
+      "health_status": "Healthy",
+      "partitions": [
+        {
+          "partition_number": 1,
+          "offset": 0,
+          "size": 2018496512,
+          "mbr_type": 4,
+          "filesystem_type": "FAT",
+          "allocation_unit_size": 32768,
+          "health_status": "Healthy"
+        }
+      ],
+      "scsi_vpd": {
+        "standard_inquiry": {
+          "peripheral_type": 0,
+          "removable": true,
+          "spc_version": 2,
+          "vendor": "Apple",
+          "product": "iPod",
+          "revision": "2.70"
+        },
+        "vpd_00_pages": "unsupported",
+        "vpd_c0_pages": [
+          "0xc2",
+          "0xc3",
+          "0xc4",
+          "0xc5",
+          "0xc6",
+          "0xc7",
+          "0xc8",
+          "0xc9",
+          "0xca",
+          "0xcb",
+          "0xcc",
+          "0xcd",
+          "0xce",
+          "0xcf",
+          "0xd0"
+        ],
+        "sysinfo_extended": {
+          "fields": {
+            "UpdaterFamilyID": 134,
+            "FamilyID": 133,
+            "BuildID": "1.0.1",
+            "VisibleBuildID": "1.0.1",
+            "OEMID": 0,
+            "OEMV": 16,
+            "AudioCodecs": {
+              "MP3": {
+                "Mono": true,
+                "Stereo": true,
+                "MaximumSampleRate": 48000,
+                "MaximumDataRate": 320
+              },
+              "WAV": {
+                "Mono": true,
+                "Stereo": true,
+                "Multichannel": false,
+                "MaximumSampleRate": 48000,
+                "MaximumBitDepth": 16
+              },
+              "AIFF": {
+                "Mono": true,
+                "Stereo": true,
+                "Multichannel": false,
+                "MaximumSampleRate": 48000,
+                "MaximumBitDepth": 16
+              },
+              "AAC": {
+                "AppleDRM": true,
+                "MaximumSampleRate": 48000,
+                "LC": {
+                  "VariableBitRate": true,
+                  "PerceptualNoiseSubsitution": true
+                }
+              },
+              "AppleLossless": {
+                "AppleDRM": true,
+                "MaximumBitDepth": 32,
+                "MaximumBitDepthUntruncated": 16,
+                "MaximumSampleRate": 48000,
+                "Mono": true,
+                "Multichannel": false,
+                "Stereo": true
+              },
+              "Audible": {
+                "Type1": false,
+                "Type2": true,
+                "Type3": true,
+                "Type4": true,
+                "AAC": true
+              }
+            },
+            "PodcastsSupported": true,
+            "SupportsVolumeLimit": true,
+            "SupportsSoundCheck": true,
+            "MinITunesVersion": "10.0.0",
+            "MinBuildID": "1.0.1",
+            "FormatType": "PBR",
+            "VolumeFormat": "FAT32",
+            "UpdateMethod": 3,
+            "ShadowDB": true,
+            "ShadowDBVersion": 2,
+            "Speakable": {
+              "Format": "PCM",
+              "SampleRate": 22050,
+              "iPodVoices": true,
+              "Messages": "/iPod_Control/Speakable/Messages/",
+              "UseCategoryFolders": true,
+              "TRSS": "id",
+              "PLSS": "id"
+            },
+            "FWPartSize": 4096,
+            "DefaultFWPartSize": 4096,
+            "ReservedMB": 50,
+            "MaxTransferSpeed": 61440,
+            "ConnectedBus": "USB",
+            "MinVolumeLevel": 4,
+            "MaxVolumeLevel": 32,
+            "MinChargingCurrent": 500,
+            "PowerInformation": {
+              "WillFlash": true,
+              "USB": true,
+              "FireWire": false
+            },
+            "AutoRebootAfterFirmwareUpdate": true,
+            "BangFolder": true,
+            "Crumbs": true
+          },
+          "schema": {
+            "AppleDRMVersion": {
+              "Maximum": "int",
+              "Minimum": "int"
+            },
+            "AudioCodecs": {
+              "AAC": {
+                "AppleDRM": "bool",
+                "LC": {
+                  "PerceptualNoiseSubsitution": "bool",
+                  "VariableBitRate": "bool"
+                },
+                "MaximumSampleRate": "int"
+              },
+              "AIFF": {
+                "MaximumBitDepth": "int",
+                "MaximumSampleRate": "int",
+                "Mono": "bool",
+                "Multichannel": "bool",
+                "Stereo": "bool"
+              },
+              "AppleLossless": {
+                "AppleDRM": "bool",
+                "MaximumBitDepth": "int",
+                "MaximumBitDepthUntruncated": "int",
+                "MaximumSampleRate": "int",
+                "Mono": "bool",
+                "Multichannel": "bool",
+                "Stereo": "bool"
+              },
+              "Audible": {
+                "AAC": "bool",
+                "Type1": "bool",
+                "Type2": "bool",
+                "Type3": "bool",
+                "Type4": "bool"
+              },
+              "MP3": {
+                "MaximumDataRate": "int",
+                "MaximumSampleRate": "int",
+                "Mono": "bool",
+                "Stereo": "bool"
+              },
+              "WAV": {
+                "MaximumBitDepth": "int",
+                "MaximumSampleRate": "int",
+                "Mono": "bool",
+                "Multichannel": "bool",
+                "Stereo": "bool"
+              }
+            },
+            "AutoRebootAfterFirmwareUpdate": "bool",
+            "BangFolder": "bool",
+            "BatteryPollInterval": "int",
+            "BuildID": "str",
+            "ConnectedBus": "str",
+            "Crumbs": "bool",
+            "DefaultFWPartSize": "int",
+            "FWPartSize": "int",
+            "FamilyID": "int",
+            "FireWireVersion": "str",
+            "FormatType": "str",
+            "MaxTransferSpeed": "int",
+            "MaxVolumeLevel": "int",
+            "MinBuildID": "str",
+            "MinChargingCurrent": "int",
+            "MinITunesVersion": "str",
+            "MinVolumeLevel": "int",
+            "NeedsAudiobookPlaylists": "bool",
+            "NeedsGeniusMixPlaylists": "bool",
+            "NeedsPodcastPlaylists": "bool",
+            "NeedsiTunesUPlaylists": "bool",
+            "OEMID": "int",
+            "OEMV": "int",
+            "PodcastsSupported": "bool",
+            "PowerInformation": {
+              "FireWire": "bool",
+              "USB": "bool",
+              "WillFlash": "bool"
+            },
+            "ReservedMB": "int",
+            "ShadowDB": "bool",
+            "ShadowDBVersion": "int",
+            "Speakable": {
+              "Format": "str",
+              "Messages": "str",
+              "PLSS": "str",
+              "SampleRate": "int",
+              "TRSS": "str",
+              "UseCategoryFolders": "bool",
+              "iPodVoices": "bool"
+            },
+            "SupportsSoundCheck": "bool",
+            "SupportsVolumeLimit": "bool",
+            "UpdateMethod": "int",
+            "UpdaterFamilyID": "int",
+            "VisibleBuildID": "str",
+            "VoiceMemosSupported": "bool",
+            "VolumeFormat": "str",
+            "iCalendarsSupported": "bool",
+            "iTunesUSupported": "bool",
+            "vCardsSupported": "bool"
+          }
+        }
+      }
+    }
+  ],
+  "firmware_family": 134,
+  "note": "Read-only Windows device inventory; serial numbers and GUIDs stripped."
+}
