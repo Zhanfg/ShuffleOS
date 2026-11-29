@@ -14,3 +14,5 @@ Goal: USB drag-and-drop music, no iTunes, native playback of MP3, AAC, ALAC, WAV
 See [roadmap](docs/ROADMAP.md). Do not flash any CI artifact.
 
 Hardware evidence and read-only inventory: [docs/HARDWARE.md](docs/HARDWARE.md).
+
+Portable PCM16 WAV stream reader and MSE observations: [docs/MSE_AND_AUDIO.md](docs/MSE_AND_AUDIO.md).

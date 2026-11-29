@@ -4,9 +4,12 @@ import argparse
 import hashlib
 import json
 import pathlib
-import re
 import urllib.request
 import zipfile
+try:
+    from .mse_inventory import details
+except ImportError:
+    from mse_inventory import details
 
 CATALOG = {
     "134": ("iPod_134.1.0.1.ipsw", "099f85ee4cbddc5a06355a875eeddb3a4cfa7e91", 1811475, "https://secure-appldnld.apple.com/iPod/SBML/osx/bundles/061-9471.20101102.NbU7y/"),
@@ -32,7 +35,7 @@ def inspect(path, entry):
             raise ValueError("archive CRC failure")
         return {"file": name, "sha1": expected, "sha256": hashlib.sha256(data).hexdigest(),
                 "size": size, "members": [{"name": m.filename, "size": m.file_size}
-                for m in members], "verified_against_public_catalog": True}
+                for m in members], "verified_against_public_catalog": True, "details": details(archive)}
 
 def download(entry, directory):
     name, _, size, base = entry

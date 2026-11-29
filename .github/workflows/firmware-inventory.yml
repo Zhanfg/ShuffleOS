@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - tools/firmware.py
+      - tools/mse_inventory.py
       - .github/workflows/firmware-inventory.yml
 permissions:
   contents: read
