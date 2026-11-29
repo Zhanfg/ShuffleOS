@@ -2,7 +2,11 @@
 use crate::{fat::Sectors, Error};
 pub trait BlockDevice: Sectors {
     fn sector_count(&self) -> u32;
-    fn write(&mut self, lba:u32, data:&[u8;512])->Result<(),Error>;
+    fn write(&mut self,_lba:u32,_data:&[u8;512])->Result<(),Error>{Err(Error::Unsupported)}
+    fn write_sector(&mut self,lba:u32,data:&[u8])->Result<(),Error>{
+        if self.sector_size()!=512{return Err(Error::Unsupported)}
+        self.write(lba,data.try_into().map_err(|_|Error::Bounds)?)
+    }
     fn flush(&mut self)->Result<(),Error>;
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
