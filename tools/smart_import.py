@@ -30,7 +30,7 @@ def probe(p):
 def lyrics(p):
     """Preserve ID3 descriptions/language and timed SYLT events in a sidecar."""
     obj=File(p)
-    if not obj or obj.tags is None:
+    if obj is None or obj.tags is None:
         return []
     result=[]
     for key in obj.tags.keys():
@@ -85,6 +85,8 @@ def import_track(source,root,mode,voice=False,language="en",allow_lossy=False):
     codec=s["codec_name"]; channels=s["channels"]
     # Do not transcode previously lossy music unless explicitly requested.
     lossless=codec in LOSSLESS or codec.startswith("pcm_")
+    # Floating-point PCM cannot be proven lossless by an integer PCM hash.
+    integer_lossless=lossless and not codec.startswith(("pcm_f","pcm_d")) and s.get("sample_fmt") not in ("flt","fltp","dbl","dblp")
     tags={**fmt.get("tags",{}),**s.get("tags",{})}
     lyrics_data=lyrics(source)
     sibling=source.with_suffix(".lrc")
@@ -95,7 +97,7 @@ def import_track(source,root,mode,voice=False,language="en",allow_lossy=False):
     name=safe_stem(source)
     with tempfile.TemporaryDirectory() as td:
         temp=Path(td); selected=source; decision="preserve"
-        if mode=="lossless" and lossless and codec!="flac":
+        if mode=="lossless" and integer_lossless and codec!="flac":
             target=temp/"track.flac"
             run(["ffmpeg","-nostdin","-v","error","-i",str(source),"-map","0:a:0","-map_metadata","0","-vn","-c:a","flac","-compression_level","8",str(target)])
             # FLAC supports only up to 24-bit in this encoder; compare original and output as s32le.
@@ -107,10 +109,19 @@ def import_track(source,root,mode,voice=False,language="en",allow_lossy=False):
             if target.stat().st_size<source.stat().st_size:selected=target;decision="flac"
         elif mode in RATES and (lossless or allow_lossy) and codec!="opus":
             target=temp/"track.opus"
-            run(["ffmpeg","-nostdin","-v","error","-i",str(source),"-map","0:a:0","-map_metadata","0","-vn","-c:a","libopus","-application","audio","-vbr","on","-b:a",f"{RATES[mode]}k",str(target)])
+            run(["ffmpeg","-nostdin","-v","error","-i",str(source),"-map","0:a:0","-map_metadata","-1","-vn","-c:a","libopus","-application","audio","-vbr","on","-b:a",f"{RATES[mode]}k",str(target)])
             o=OggOpus(target)
             text=[x["text"] for x in lyrics_data if x["kind"]=="text"]
-            if text:o["LYRICS"]=text;o.save()
+            # The embedded player bounds OpusTags at 8192 bytes. Reserve
+            # headroom for vendor string, packet framing and other fields.
+            budget=6000
+            for key,value in tags.items():
+                if key.lower() not in ("title","artist","album","album_artist","track","disc","date","genre","replaygain_track_gain","replaygain_album_gain","replaygain_track_peak","replaygain_album_peak"):continue
+                n=len(key.encode())+len(str(value).encode())+8
+                if n<=budget:o[key]=[str(value)];budget-=n
+            need=sum(len(t.encode())+12 for t in text)
+            if text and need<=budget:o["LYRICS"]=text
+            o.save(padding=lambda _:0)
             if probe(target)[0]["channels"]!=channels:raise ValueError("channel count changed")
             run(["ffmpeg","-nostdin","-v","error","-xerror","-i",str(target),"-f","null","-"])
             if target.stat().st_size<source.stat().st_size:selected=target;decision="opus"
@@ -123,7 +134,8 @@ def import_track(source,root,mode,voice=False,language="en",allow_lossy=False):
             if embedded!=lyrics_data and lyrics_data:
                 if decision=="opus":
                     # Plain text in OpusTags; retain descriptions/language and timed/opaque fields separately.
-                    side=[x for x in lyrics_data if x["kind"]!="text" or x.get("language") or x.get("description") or x.get("field","").lower() not in ("","lyrics")]
+                    stored=[x["text"] for x in embedded if x["kind"]=="text"]
+                    side=[x for x in lyrics_data if x["kind"]!="text" or x.get("text") not in stored or x.get("language") or x.get("description") or x.get("field","").lower() not in ("","lyrics")]
                 else:side=lyrics_data
         staged=[(selected,dest)]
         if side:
