@@ -3,23 +3,28 @@ static int scaled_sink(void *ctx,const int16_t *pcm,size_t frames,uint16_t chann
     struct media_session *s=ctx;
     int16_t scaled[128];
     if((channels!=1&&channels!=2)||frames>128u/channels)return -1;
-    if(s->gain_q15==32768)return s->sink(s->sink_ctx,pcm,frames,channels,rate);
+    struct shuffle_fx trial=s->fx;
+    int effect=trial.preset!=FX_PURE&&(rate==44100||rate==48000);
+    if(!effect&&s->gain_q15==32768)return s->sink(s->sink_ctx,pcm,frames,channels,rate);
+    if(effect&&fx_process(&trial,pcm,scaled,frames,channels,rate))return -1;
     for(size_t i=0;i<frames*channels;++i){
-        int32_t value=(int32_t)pcm[i]*(int32_t)s->gain_q15;
+        int32_t value=(int32_t)(effect?scaled[i]:pcm[i])*(int32_t)s->gain_q15;
         scaled[i]=(int16_t)(value/32768);
     }
-    return s->sink(s->sink_ctx,scaled,frames,channels,rate);
+    int result=s->sink(s->sink_ctx,scaled,frames,channels,rate);
+    if(!result&&effect)s->fx=trial;
+    return result;
 }
 int session_init(struct media_session *s,void *arena,size_t size,pcm_sink sink,void *ctx){
     if(!s||!arena||!size||!sink||(uintptr_t)arena%_Alignof(max_align_t))return -1;
     s->arena=arena;s->arena_size=size;s->sink=sink;s->sink_ctx=ctx;
     s->format=MUSIC_UNKNOWN;s->state=SESSION_STOPPED;s->gain_q15=32768;
-    return 0;
+    return fx_init(&s->fx,FX_PURE);
 }
 void session_stop(struct media_session *s){
     if(!s)return;
     if(s->format==MUSIC_FLAC)flac_close(&s->codec.flac);
-    s->format=MUSIC_UNKNOWN;s->state=SESSION_STOPPED;
+    s->format=MUSIC_UNKNOWN;s->state=SESSION_STOPPED;fx_reset(&s->fx);
 }
 enum session_result session_open(struct media_session *s,const struct fat_file *file,enum music_format format){
     if(!s||!file||!file->fs||!s->sink)return SESSION_INVALID;
@@ -54,6 +59,11 @@ int session_pause(struct media_session *s,int pause){
     if(s->state==SESSION_PLAYING&&pause){s->state=SESSION_PAUSED;return 0;}
     if(s->state==SESSION_PAUSED&&!pause){s->state=SESSION_PLAYING;return 0;}
     return (s->state==SESSION_PAUSED&&pause)||(s->state==SESSION_PLAYING&&!pause)?0:-1;
+}
+int session_effect(struct media_session *s,enum fx_preset preset){
+    if(!s||s->state==SESSION_FAILED)return -1;
+    if((s->state==SESSION_PLAYING||s->state==SESSION_PAUSED)&&s->player.pending)return -1;
+    return fx_init(&s->fx,preset);
 }
 int session_volume(struct media_session *s,unsigned q15){
     if(!s||q15>32768||s->state==SESSION_FAILED)return -1;

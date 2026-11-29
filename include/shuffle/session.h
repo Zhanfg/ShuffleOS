@@ -1,6 +1,7 @@
 #ifndef SHUFFLE_SESSION_H
 #define SHUFFLE_SESSION_H
 #include "shuffle/library.h"
+#include "shuffle/fx.h"
 #include "shuffle/player.h"
 #include "shuffle/aiff.h"
 #include "shuffle/mp3.h"
@@ -26,11 +27,13 @@ struct media_session {
     enum music_format format;
     enum session_state state;
     unsigned gain_q15;
+    struct shuffle_fx fx;
 };
 int session_init(struct media_session *,void *,size_t,pcm_sink,void *);
 enum session_result session_open(struct media_session *,const struct fat_file *,enum music_format);
 void session_stop(struct media_session *);
 int session_pause(struct media_session *,int);
+int session_effect(struct media_session *,enum fx_preset);
 int session_volume(struct media_session *,unsigned);
 enum player_status session_step(struct media_session *);
 #endif

@@ -4,6 +4,8 @@ on:
     paths:
       - src/opus_stream.c
       - src/session.c
+      - src/fx.c
+      - include/shuffle/fx.h
       - include/shuffle/session.h
       - tests/test_session.c
       - src/library.c
@@ -16,6 +18,8 @@ on:
     paths:
       - src/opus_stream.c
       - src/session.c
+      - src/fx.c
+      - include/shuffle/fx.h
       - include/shuffle/session.h
       - tests/test_session.c
       - src/library.c
@@ -74,7 +78,7 @@ jobs:
         run: |
           inc=build/opus-1.5.2/include
           lib=build/opus-1.5.2/.libs/libopus.a
-          sources=(src/session.c src/library.c src/fat32.c src/opus_stream.c src/player.c src/wav.c src/aiff.c src/mp3.c src/flac.c tests/test_session.c)
+          sources=(src/fx.c src/session.c src/library.c src/fat32.c src/opus_stream.c src/player.c src/wav.c src/aiff.c src/mp3.c src/flac.c tests/test_session.c)
           includes=(-Iinclude -Ithird_party/minimp3 -Ithird_party/dr_flac -I"$inc")
           if [ "${{ matrix.target }}" = arm ]; then
             arm-linux-gnueabi-gcc -static -mcpu=cortex-a5 -mfloat-abi=soft -O2 "${includes[@]}" "${sources[@]}" "$lib" -lm -o build/session
