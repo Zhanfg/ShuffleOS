@@ -1,5 +1,7 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(all(feature = "ffi", not(target_os = "none")))]
+extern crate std;
 pub mod audio;
 pub mod lyrics;
 pub mod player;

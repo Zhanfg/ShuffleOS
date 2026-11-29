@@ -60,7 +60,7 @@ impl Volume{
             if !chain.advance(self,dev)?{return Err(Error::Bounds)}
         }Err(Error::Cycle)
     }
-    pub fn walk(&self,dev:&mut impl Sectors,mut visit:impl FnMut(&mut dyn Sectors,&[u8],File)->i32)->Result<i32,Error>{
+    pub fn walk(&self,dev:&mut impl Sectors,mut visit:impl FnMut(&[u8],File)->i32)->Result<i32,Error>{
         let mut w=Walker{path:[0;2048],ancestors:[0;8],seen:0};
         w.dir(self,dev,self.root,0,0,&mut visit)
     }
@@ -130,7 +130,7 @@ fn short(e:&[u8],out:&mut [u8])->Result<usize,Error>{
 }
 struct Walker{path:[u8;2048],ancestors:[u32;8],seen:u32}
 impl Walker{
-    fn dir(&mut self,v:&Volume,d:&mut impl Sectors,root:u32,depth:usize,plen:usize,visit:&mut impl FnMut(&mut dyn Sectors,&[u8],File)->i32)->Result<i32,Error>{
+    fn dir(&mut self,v:&Volume,d:&mut impl Sectors,root:u32,depth:usize,plen:usize,visit:&mut impl FnMut(&[u8],File)->i32)->Result<i32,Error>{
         if depth>=8||!v.valid(root)||self.ancestors[..depth].contains(&root){return Err(Error::Cycle)}
         self.ancestors[depth]=root;let mut chain=Chain::new(root);let mut lfn=Lfn::new();
         for _ in 0..v.clusters.min(4096){
@@ -149,7 +149,7 @@ impl Walker{
                     lfn.active=false;let end=plen+1+len;self.path[end]=0;
                     let f=entry(e);
                     let r=if e[11]&16!=0{self.dir(v,d,f.first,depth+1,end,visit)?}
-                    else{if f.size!=0&&!v.valid(f.first){return Err(Error::Invalid)}visit(d,&self.path[..end],f)};
+                    else{if f.size!=0&&!v.valid(f.first){return Err(Error::Invalid)}visit(&self.path[..end],f)};
                     if r!=0{return Ok(r)}
                 }
             }

@@ -9,7 +9,8 @@ static int wav_pull(void *ctx,int16_t *out,size_t cap,size_t *got,uint16_t *chan
 int player_bind(struct player *p,decoder_pull pull,void *ctx,pcm_sink sink,void *sink_ctx)
 {
     if (!p) return -1;
-    p->failed=1; p->pending=0; p->eof=0;
+    p->state=(struct shuffle_rs_state){0};
+    p->failed=1;
     if (!pull || !sink) return -1;
     p->pull=pull; p->decoder_ctx=ctx; p->sink=sink; p->sink_ctx=sink_ctx;
     p->failed=0; return 0;
@@ -24,6 +25,13 @@ enum wav_status player_open(struct player *p,wav_read_fn read,void *ctx,
     if (status!=WAV_OK) return status;
     return player_bind(p,wav_pull,&p->wav,sink,sink_ctx)==0?WAV_OK:WAV_INVALID;
 }
+#ifdef SHUFFLE_RUST_CORE
+#include "shuffle/rust_core.h"
+enum player_status player_step(struct player *p){
+    if(!p||p->failed||!p->sink||!p->pull)return PLAYER_ERROR;
+    return (enum player_status)shuffle_rs_step(&p->state,p->pull,p->decoder_ctx,p->sink,p->sink_ctx);
+}
+#else
 enum player_status player_step(struct player *p)
 {
     if (!p || p->failed || !p->sink || !p->pull) return PLAYER_ERROR;
@@ -43,3 +51,5 @@ enum player_status player_step(struct player *p)
     if (result!=0) { p->failed=1; return PLAYER_ERROR; }
     p->pending=0; return PLAYER_PROGRESS;
 }
+
+#endif

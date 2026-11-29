@@ -53,3 +53,66 @@ pub unsafe extern "C" fn shuffle_rs_fx_process(s:*mut fx::Fx,p:*mut i16,n:usize,
     if s.is_null()||p.is_null()||n>128{return -1}
     unsafe{&mut *s}.process(unsafe{slice::from_raw_parts_mut(p,n)},ch,rate).map_or(-1,|_|0)
 }
+
+use crate::fat::{Volume,Sectors,File};
+type Sector=unsafe extern "C" fn(*mut c_void,u32,*mut u8)->i32;
+#[repr(C)]
+pub struct CFat{read:Option<Sector>,ctx:*mut c_void,base:u32,total:u32,fat:u32,data:u32,clusters:u32,root:u32,spc:u8}
+#[repr(C)]
+pub struct CFile{fs:*mut CFat,first:u32,size:u32}
+struct Dev(Sector,*mut c_void);
+impl Sectors for Dev{
+    fn read(&mut self,lba:u32,out:&mut[u8;512])->Result<(),Error>{
+        if unsafe{(self.0)(self.1,lba,out.as_mut_ptr())}==0{Ok(())}else{Err(Error::Io)}
+    }
+}
+impl CFat{
+    fn parts(&self)->Option<(Volume,Dev)>{
+        Some((Volume{base:self.base,total:self.total,fat:self.fat,data:self.data,clusters:self.clusters,root:self.root,spc:self.spc},Dev(self.read?,self.ctx)))
+    }
+}
+#[no_mangle]
+pub extern "C" fn shuffle_rs_fat_size()->usize{core::mem::size_of::<CFat>()}
+#[no_mangle]
+pub unsafe extern "C" fn shuffle_rs_fat_mount(out:*mut CFat,read:Option<Sector>,ctx:*mut c_void,base:u32,count:u32)->i32{
+    let Some(r)=read else{return -1};if out.is_null(){return -1}
+    match Volume::mount(&mut Dev(r,ctx),base,count){
+        Ok(v)=>{unsafe{out.write(CFat{read,ctx,base:v.base,total:v.total,fat:v.fat,data:v.data,clusters:v.clusters,root:v.root,spc:v.spc})};0},Err(_)=>-1
+    }
+}
+#[no_mangle]
+pub unsafe extern "C" fn shuffle_rs_fat_find(fs:*mut CFat,name:*const u8,out:*mut CFile)->i32{
+    if fs.is_null()||name.is_null()||out.is_null(){return -1}
+    let Some((v,mut d))=(unsafe{&*fs}).parts()else{return -1};
+    match v.find(&mut d,unsafe{&*(name as *const [u8;11])}){
+        Ok(Some(f))=>{unsafe{out.write(CFile{fs,first:f.first,size:f.size})};0},Ok(None)=>1,Err(_)=>-1
+    }
+}
+#[no_mangle]
+pub unsafe extern "C" fn shuffle_rs_fat_read(file:*mut CFile,offset:u32,out:*mut u8,n:usize)->i32{
+    if file.is_null()||n>isize::MAX as usize{return -1}
+    let f=unsafe{&*file};if f.fs.is_null()||offset>f.size||n>(f.size-offset) as usize{return -1}
+    if n==0{return 0}if out.is_null(){return -1}
+    let Some((v,mut d))=(unsafe{&*f.fs}).parts()else{return -1};
+    v.read(&mut d,File{first:f.first,size:f.size},offset,unsafe{slice::from_raw_parts_mut(out,n)}).map_or(-1,|_|0)
+}
+type FatVisit=unsafe extern "C" fn(*mut c_void,*const u8,*const CFile)->i32;
+#[no_mangle]
+pub unsafe extern "C" fn shuffle_rs_fat_walk(fs:*mut CFat,visit:Option<FatVisit>,ctx:*mut c_void)->i32{
+    let Some(visit)=visit else{return -1};if fs.is_null(){return -1}
+    let Some((v,mut d))=(unsafe{&*fs}).parts()else{return -1};
+    v.walk(&mut d,|path,f|{
+        let mut name=[0u8;2048];name[..path.len()].copy_from_slice(path);
+        let c=CFile{fs,first:f.first,size:f.size};
+        unsafe{visit(ctx,name.as_ptr(),&c)}
+    }).unwrap_or(-1)
+}
+#[no_mangle]
+pub unsafe extern "C" fn shuffle_rs_classify(path:*const u8,p:*const u8,n:usize)->u32{
+    if path.is_null()||p.is_null()||n>isize::MAX as usize{return 0}
+    // Paths supplied by C are NUL-terminated; cap scan at walker path size.
+    let mut len=0;while len<2048&&unsafe{*path.add(len)}!=0{len+=1;}
+    if len==2048{return 0}
+    audio::classify(unsafe{slice::from_raw_parts(path,len)},unsafe{slice::from_raw_parts(p,n)}) as u32
+}
+
