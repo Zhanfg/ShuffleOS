@@ -30,6 +30,14 @@ enum music_format music_classify(const char *path,const uint8_t *p,size_t n){
 struct scan_ctx {music_visit visit;void *ctx;uint32_t count;};
 static int entry(void *ctx,const char *path,const struct fat_file *file){
     struct scan_ctx *s=ctx;
+    /* Root Voice is reserved for short prompts, not ordinary music. */
+    const char *prefix="/voice/";
+    unsigned i=0;
+    for(;prefix[i]&&path[i];++i){
+        char c=path[i];if(c>='A'&&c<='Z')c=(char)(c+32);
+        if(c!=prefix[i])break;
+    }
+    if(!prefix[i])return 0;
     uint8_t head[512];size_t n=file->size<sizeof head?file->size:sizeof head;
     if(n&&fat32_read((void*)file,0,head,n))return -1;
     enum music_format format=music_classify(path,head,n);
