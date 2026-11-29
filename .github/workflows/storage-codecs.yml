@@ -69,3 +69,12 @@ jobs:
           mcopy -i build/disk.img build/track.wav '::Music/Album/Second track.wav'
           mcopy -i build/disk.img build/track.wav '::Music/Album/音乐.wav'
           ./build/test_library build/disk.img
+          cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Iinclude src/voice.c src/fat32.c tests/test_voice.c -o build/test_voice
+          cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Iinclude src/lyrics.c tests/test_lyrics.c -o build/test_lyrics
+          ./build/test_lyrics
+          mmd -i build/disk.img ::Voice
+          ffmpeg -v error -y -f lavfi -i "sine=frequency=997:duration=1" -ac 1 -c:a libopus -b:a 16k build/prompt.opus
+          mcopy -i build/disk.img build/prompt.opus '::Voice/Long track name.wav.opus'
+          ./build/test_voice build/disk.img
+          arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -marm -mfloat-abi=soft -Os -ffreestanding -Wall -Wextra -Werror -Iinclude -c src/voice.c -o build/voice.o
+          arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -marm -mfloat-abi=soft -Os -ffreestanding -Wall -Wextra -Werror -Iinclude -c src/lyrics.c -o build/lyrics.o
