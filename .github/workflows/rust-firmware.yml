@@ -1,9 +1,9 @@
 name: Rust firmware migration
 on:
   push:
-    paths: ['firmware/**','include/**','src/**','tests/**','sim/**','.github/workflows/rust-firmware.yml']
+    paths: ['firmware/**','include/**','src/**','tests/**','sim/**','tools/virtual_image.py','tools/update_package.py','.github/workflows/rust-firmware.yml']
   pull_request:
-    paths: ['firmware/**','include/**','src/**','tests/**','sim/**','.github/workflows/rust-firmware.yml']
+    paths: ['firmware/**','include/**','src/**','tests/**','sim/**','tools/virtual_image.py','tools/update_package.py','.github/workflows/rust-firmware.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +33,10 @@ jobs:
           SHUFFLE_VIRTUAL_AFTER="$PWD/build/virtual-after.img" SHUFFLE_VIRTUAL_DISK="$PWD/build/virtual.img" SHUFFLE_VIRTUAL_PCM="$PWD/build/virtual.pcm" cargo +1.85.1 test --manifest-path firmware/Cargo.toml --locked --test virtual_device -- --nocapture
           cargo +1.85.1 run --manifest-path firmware/Cargo.toml --release --locked --example virtual_player -- build/virtual.img 0 build/virtual-output.pcm 0
           cmp build/virtual.pcm build/virtual-output.pcm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: virtual-player-linux-x64
+          path: firmware/target/release/examples/virtual_player
       - name: Mixed C/Rust core with original fixtures
         run: |
           mkdir -p build
@@ -106,6 +110,32 @@ jobs:
             timeout 30s qemu-system-arm -M virt -cpu cortex-a15 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -kernel "build/$name.elf" 2>&1 | tee "build/$name.log" || { timeout 3s qemu-system-arm -M virt -cpu cortex-a15 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -d in_asm,int -D build/trace.log -kernel "build/$name.elf" || true; grep -B 20 -A 10 -m 1 -Ei 'undefined instruction|data abort|prefetch abort' build/trace.log || true; head -250 build/trace.log; arm-none-eabi-objdump -d --disassemble=shuffle_rs_lyrics "build/$name.elf"; exit 1; }
             grep -Fx SHUFFLE_SIM_PASS "build/$name.log"
           done
+      - name: Generate and verify virtual firmware test envelope
+        run: |
+          set -euo pipefail
+          mkdir -p build/virtual-package
+          arm-none-eabi-objcopy -O binary build/rust-full-sim.elf build/virtual-payload.bin
+          python3 tools/virtual_image.py build/virtual-payload.bin build/virtual-package/virtual-NOT-FLASHABLE.img --sequence 1
+          SHUFFLE_VIRTUAL_IMAGE="$PWD/build/virtual-package/virtual-NOT-FLASHABLE.img" cargo +1.85.1 test --manifest-path firmware/Cargo.toml --locked --test image_fixture -- --nocapture
+          key="$RUNNER_TEMP/virtual-test-ed25519.pem"
+          trap 'rm -f "$key"' EXIT
+          openssl genpkey -algorithm ED25519 -out "$key"
+          openssl pkey -in "$key" -pubout -out build/virtual-package/test-public.pem
+          python3 - <<'PYCODE'
+          import hashlib,json,pathlib
+          p=pathlib.Path("build/virtual-package/virtual-NOT-FLASHABLE.img")
+          data={"schema":1,"target":"virtual-shuffle-qemu","channel":"nightly","version":"0.1.0-virtual","sequence":1,"size":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()}
+          p.with_name("manifest.json").write_text(json.dumps(data))
+          PYCODE
+          openssl pkeyutl -sign -inkey "$key" -rawin -in build/virtual-package/manifest.json -out build/virtual-package/manifest.sig
+          python3 tools/update_package.py build/virtual-package/manifest.json build/virtual-package/manifest.sig build/virtual-package/virtual-NOT-FLASHABLE.img build/virtual-package/test-public.pem --minimum-sequence 0 --target virtual-shuffle-qemu
+          cp build/rust-full-sim.elf build/virtual-package/QEMU-virt-NOT-FLASHABLE.elf
+          cp docs/VIRTUAL_SYSTEM.md build/virtual-package/README.md
+          (cd build/virtual-package && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: virtual-firmware-NOT-FLASHABLE
+          path: build/virtual-package
       - uses: actions/upload-artifact@v4
         with:
           name: rust-arm-simulation-NOT-FLASHABLE

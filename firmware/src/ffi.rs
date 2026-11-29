@@ -116,3 +116,8 @@ pub unsafe extern "C" fn shuffle_rs_classify(path:*const u8,p:*const u8,n:usize)
     audio::classify(unsafe{slice::from_raw_parts(path,len)},unsafe{slice::from_raw_parts(p,n)}) as u32
 }
 
+
+#[no_mangle]
+pub extern "C" fn shuffle_rs_virtual_selftest()->i32{
+    crate::virtual_test::run().map_or(-1,|_|0)
+}

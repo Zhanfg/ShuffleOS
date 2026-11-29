@@ -22,6 +22,8 @@ pub mod tuning;
 pub mod metadata;
 #[cfg(feature = "ffi")]
 mod ffi;
+#[cfg(feature = "ffi")]
+mod virtual_test;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
