@@ -54,4 +54,41 @@
         <item>@string/compact</item>
         <item>@string/ultra</item>
     </string-array>
+    <string name="studio_title">ShuffleStudio</string>
+    <string name="connection_section">Device connection</string>
+    <string name="connection_none">No matching Apple USB device detected. A selected folder is not proof of a physical connection.</string>
+    <string name="connection_candidate">Apple USB candidate: VID %1$s / PID %2$s. Verify the selected volume separately.</string>
+    <string name="connection_dfu">Apple USB recovery candidate detected. Firmware writes are disabled.</string>
+    <string name="connection_refresh">Refresh connection</string>
+    <string name="preview_section">Local listening and tuning</string>
+    <string name="preview_hint">Listen to the first selected track on this phone, up to 15 seconds. No iPod connection needed.</string>
+    <string name="preview_original">Play original A</string>
+    <string name="preview_encoded">Play import result B</string>
+    <string name="preview_stop">Stop preview</string>
+    <string name="preview_preparing">Preparing embedded PCM preview…</string>
+    <string name="preview_playing">Playing on this phone · %1$s</string>
+    <string name="preview_unchanged">Original retained by import policy</string>
+    <string name="preview_changed">Actual converted result: %1$d → %2$d bytes</string>
+    <string name="preview_error">Preview failed or audio output unavailable</string>
+    <string name="preview_finished">Preview finished</string>
+    <string name="preview_stopped">Preview stopped</string>
+    <string name="fx_label">Firmware EQ preset (preview only)</string>
+    <string name="fx_pure">Pure / bypass</string>
+    <string name="fx_electronic">Electronic</string>
+    <string name="fx_bass">Bass</string>
+    <string name="fx_vocal">Vocal</string>
+    <string name="fx_spatial">Spatial / crossfeed</string>
+    <string name="transfer_metrics">Last verified file: %1$d → %2$d bytes; prepare %3$.2f s; write %4$.2f MB/s; readback %5$.2f s</string>
+    <string name="transfer_wait">No verified transfer yet</string>
+    <string name="error_verify">SHA-256 readback verification failed</string>
+    <string name="error_renamed">Storage provider changed the requested name</string>
+    <string name="update_section">Firmware updates</string>
+    <string name="update_locked">Installation locked: target boot and recovery have not been validated. No firmware writes.</string>
+    <string-array name="fx_profiles">
+        <item>@string/fx_pure</item>
+        <item>@string/fx_electronic</item>
+        <item>@string/fx_bass</item>
+        <item>@string/fx_vocal</item>
+        <item>@string/fx_spatial</item>
+    </string-array>
 </resources>

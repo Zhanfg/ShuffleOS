@@ -54,4 +54,41 @@
         <item>@string/compact</item>
         <item>@string/ultra</item>
     </string-array>
+    <string name="studio_title">ShuffleStudio</string>
+    <string name="connection_section">设备连接</string>
+    <string name="connection_none">未检测到匹配的 Apple USB 设备。已选文件夹不代表实际设备连接。</string>
+    <string name="connection_candidate">发现 Apple USB 候选设备：VID %1$s / PID %2$s。仍需单独确认目标存储卷。</string>
+    <string name="connection_dfu">检测到 Apple USB 恢复模式候选设备。固件写入已锁定。</string>
+    <string name="connection_refresh">刷新连接状态</string>
+    <string name="preview_section">本地试听与调音</string>
+    <string name="preview_hint">在手机上试听第一首已选歌曲，最长 15 秒，无需连接 iPod。</string>
+    <string name="preview_original">试听原始音频 A</string>
+    <string name="preview_encoded">试听实际导入结果 B</string>
+    <string name="preview_stop">停止试听</string>
+    <string name="preview_preparing">正在准备内嵌解码试听…</string>
+    <string name="preview_playing">正在手机上播放 · %1$s</string>
+    <string name="preview_unchanged">导入策略保留原文件</string>
+    <string name="preview_changed">实际转换结果：%1$d → %2$d 字节</string>
+    <string name="preview_error">试听失败或音频输出不可用</string>
+    <string name="preview_finished">试听结束</string>
+    <string name="preview_stopped">试听已停止</string>
+    <string name="fx_label">固件音效预设（仅试听）</string>
+    <string name="fx_pure">原声直通</string>
+    <string name="fx_electronic">电子音乐</string>
+    <string name="fx_bass">低音增强</string>
+    <string name="fx_vocal">人声增强</string>
+    <string name="fx_spatial">立体声扩展 / 串馈</string>
+    <string name="transfer_metrics">最近已校验文件：%1$d → %2$d 字节；准备 %3$.2f 秒；写入 %4$.2f MB/s；回读 %5$.2f 秒</string>
+    <string name="transfer_wait">尚无已校验传输</string>
+    <string name="error_verify">SHA-256 回读校验失败</string>
+    <string name="error_renamed">存储提供程序修改了请求的文件名</string>
+    <string name="update_section">固件更新</string>
+    <string name="update_locked">安装已锁定：实机启动及恢复流程尚未验证。不执行固件写入。</string>
+    <string-array name="fx_profiles">
+        <item>@string/fx_pure</item>
+        <item>@string/fx_electronic</item>
+        <item>@string/fx_bass</item>
+        <item>@string/fx_vocal</item>
+        <item>@string/fx_spatial</item>
+    </string-array>
 </resources>

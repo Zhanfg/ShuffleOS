@@ -20,6 +20,19 @@ import com.google.android.material.textfield.TextInputLayout;
 import com.google.android.material.textview.MaterialTextView;
 import com.google.android.material.color.MaterialColors;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
+import android.media.AudioManager;
+import android.media.AudioFocusRequest;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -35,9 +48,17 @@ import java.util.concurrent.ExecutorService;
 public final class MainActivity extends AppCompatActivity {
     static { System.loadLibrary("shuffle_jni"); }
     private static native String importNative(String source,String root,int rate,boolean allow);
+    private static native short[] previewNative(String source,int preset);
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final ArrayList<Uri> files=new ArrayList<>();
-    private TextView status;
+    private TextView status,connection,metrics,previewStatus;
+    private MaterialButton previewA,previewB,previewStop;
+    private Spinner fxMode;
+    private volatile boolean stopPreview;
+    private boolean previewing;
+    private final BroadcastReceiver usbChanges=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){refreshConnection();}
+    };
     private MaterialAutoCompleteTextView mode;
     private MaterialSwitch lossy;
     private MaterialButton select, target, start;
@@ -92,7 +113,7 @@ public final class MainActivity extends AppCompatActivity {
             Insets bars=insets.getInsets(WindowInsetsCompat.Type.systemBars()|WindowInsetsCompat.Type.displayCutout());
             view.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;
         });
-        toolbar=new MaterialToolbar(this);toolbar.setTitle(R.string.app_name);
+        toolbar=new MaterialToolbar(this);toolbar.setTitle(R.string.studio_title);
         toolbar.getMenu().add(0,1,0,R.string.language).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);
         toolbar.setOnMenuItemClickListener(item->{if(item.getItemId()==1&&!busy){chooseLanguage();return true;}return false;});
         root.addView(toolbar,new LinearLayout.LayoutParams(-1,dp(64)));
@@ -107,6 +128,9 @@ public final class MainActivity extends AppCompatActivity {
         MaterialTextView heading=text(R.string.subtitle,com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);heading.setTextColor(foreground);
         MaterialTextView description=text(R.string.intro,com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);description.setTextColor(foreground);
         add(intro,heading,0);add(intro,description,8);hero.addView(intro);add(layout,hero,0);
+        LinearLayout conn=section(layout,R.string.connection_section,0);
+        connection=text(R.string.connection_none,com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);add(conn,connection,6);
+        MaterialButton checkConnection=action(R.string.connection_refresh,false);add(conn,checkConnection,8);checkConnection.setOnClickListener(v->refreshConnection());
         LinearLayout source=section(layout,R.string.source_section,R.string.source_hint);
         select=action(R.string.select_files,false);add(source,select,12);
         LinearLayout destination=section(layout,R.string.destination_section,R.string.destination_hint);
@@ -125,10 +149,22 @@ public final class MainActivity extends AppCompatActivity {
         lossy=new MaterialSwitch(this);lossy.setText(R.string.lossy);
         lossy.setChecked(saved!=null&&saved.getBoolean("lossy"));add(quality,lossy,12);
         add(quality,text(R.string.lossy_hint,com.google.android.material.R.style.TextAppearance_Material3_BodySmall),4);
+        LinearLayout listening=section(layout,R.string.preview_section,R.string.preview_hint);
+        add(listening,text(R.string.fx_label,com.google.android.material.R.style.TextAppearance_Material3_BodyMedium),10);
+        fxMode=new Spinner(this);fxMode.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,getResources().getStringArray(R.array.fx_profiles)));
+        add(listening,fxMode,4);
+        previewA=action(R.string.preview_original,false);add(listening,previewA,8);
+        previewB=action(R.string.preview_encoded,false);add(listening,previewB,4);
+        previewStop=action(R.string.preview_stop,false);add(listening,previewStop,4);
+        previewStatus=text(R.string.ready,com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);add(listening,previewStatus,6);
+        previewA.setOnClickListener(v->preview(false));previewB.setOnClickListener(v->preview(true));
+        previewStop.setOnClickListener(v->stopPreview=true);
         LinearLayout state=section(layout,R.string.status_section,0);
         status=text(R.string.ready,com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);status.setTextIsSelectable(true);add(state,status,8);
         progress=new LinearProgressIndicator(this);progress.setVisibility(View.GONE);add(state,progress,12);
+        metrics=text(R.string.transfer_wait,com.google.android.material.R.style.TextAppearance_Material3_BodySmall);add(state,metrics,8);
         start=action(R.string.import_music,true);add(layout,start,16);
+        section(layout,R.string.update_section,R.string.update_locked);
         setContentView(root);
         select.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("audio/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(i,1);});
         target.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);startActivityForResult(i,2);});
@@ -152,6 +188,8 @@ public final class MainActivity extends AppCompatActivity {
     }
     private void refresh(){
         select.setEnabled(!busy);target.setEnabled(!busy);start.setEnabled(!busy&&!files.isEmpty()&&tree!=null);
+        previewA.setEnabled(!busy&&!files.isEmpty());previewB.setEnabled(!busy&&!files.isEmpty());
+        previewStop.setEnabled(previewing);fxMode.setEnabled(!busy);
         mode.setEnabled(!busy);lossy.setEnabled(!busy);toolbar.getMenu().findItem(1).setEnabled(!busy);
         select.setText(files.isEmpty()?getString(R.string.select_files):getString(R.string.selected_files,files.size()));
         target.setText(tree==null?R.string.select_destination:R.string.destination_selected);
@@ -161,6 +199,27 @@ public final class MainActivity extends AppCompatActivity {
         if(request==1){files.clear();if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount();++i)files.add(data.getClipData().getItemAt(i).getUri());}else if(data.getData()!=null)files.add(data.getData());}
         if(request==2){tree=data.getData();}
         refresh();
+    }
+    @Override protected void onStart(){
+        super.onStart();
+        IntentFilter filter=new IntentFilter();filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+        if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(usbChanges,filter,Context.RECEIVER_EXPORTED);
+        else registerReceiver(usbChanges,filter);
+        refreshConnection();
+    }
+    @Override protected void onStop(){stopPreview=true;unregisterReceiver(usbChanges);super.onStop();}
+    @Override protected void onPause(){stopPreview=true;super.onPause();}
+    private void refreshConnection(){
+        UsbManager usb=(UsbManager)getSystemService(Context.USB_SERVICE);
+        connection.setText(R.string.connection_none);
+        if(usb==null)return;
+        for(UsbDevice dev:usb.getDeviceList().values()){
+            if(dev.getVendorId()!=0x05ac)continue;
+            if(dev.getProductId()==0x1233){connection.setText(R.string.connection_dfu);return;}
+            if(dev.getProductId()==0x1303){
+                connection.setText(getString(R.string.connection_candidate,"05ac","1303"));return;
+            }
+        }
     }
     private String displayName(Uri uri)throws IOException{
         try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
@@ -191,6 +250,15 @@ public final class MainActivity extends AppCompatActivity {
         byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)if(n>0)out.write(buf,0,n);out.flush();
     }
     private static void clean(File f){File[] children=f.listFiles();if(children!=null)for(File c:children)clean(c);f.delete();}
+    private static MessageDigest sha256(){
+        try{return MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+    }
+    private byte[] hash(InputStream in)throws IOException{
+        if(in==null)throw new IOException(getString(R.string.error_stream));
+        MessageDigest d=sha256();byte[] buf=new byte[65536];int n;
+        while((n=in.read(buf))!=-1)if(n>0)d.update(buf,0,n);
+        return d.digest();
+    }
     private void importOne(Uri source,Uri music,int rate,boolean allow)throws IOException{
         String original=safe(displayName(source));
         int dot=original.lastIndexOf('.');
@@ -201,7 +269,9 @@ public final class MainActivity extends AppCompatActivity {
         try{
             File local=new File(stage,"track"+ext);
             try(InputStream in=getContentResolver().openInputStream(source);OutputStream out=new FileOutputStream(local)){copy(in,out);}
+            long prepStart=SystemClock.elapsedRealtimeNanos();
             String result=importNative(local.getAbsolutePath(),stage.getAbsolutePath(),rate,allow);
+            double preparation=(SystemClock.elapsedRealtimeNanos()-prepStart)/1e9;
             if(result==null||result.startsWith("ERROR:"))throw new IOException(getString(R.string.error_native));
             File produced=new File(new File(stage,"Music"),result);
             if(!produced.isFile())throw new IOException(getString(R.string.error_output));
@@ -211,9 +281,75 @@ public final class MainActivity extends AppCompatActivity {
             String mime=result.endsWith(".opus")?"audio/ogg":"application/octet-stream";
             Uri output=DocumentsContract.createDocument(getContentResolver(),music,mime,name);
             if(output==null)throw new IOException(getString(R.string.error_create));
-            try(InputStream in=new FileInputStream(produced);OutputStream out=getContentResolver().openOutputStream(output,"w")){copy(in,out);}
-            catch(Exception e){try{DocumentsContract.deleteDocument(getContentResolver(),output);}catch(Exception ignored){}throw new IOException(getString(R.string.error_write),e);}
+            try{
+                if(!name.equals(displayName(output)))throw new IOException(getString(R.string.error_renamed));
+                long writeStart=SystemClock.elapsedRealtimeNanos();
+                try(InputStream in=new FileInputStream(produced);OutputStream out=getContentResolver().openOutputStream(output,"w")){copy(in,out);}
+                double writeSeconds=Math.max(1e-6,(SystemClock.elapsedRealtimeNanos()-writeStart)/1e9);
+                long verifyStart=SystemClock.elapsedRealtimeNanos();
+                byte[] expected,actual;
+                try(InputStream in=new FileInputStream(produced)){expected=hash(in);}
+                try(InputStream in=getContentResolver().openInputStream(output)){actual=hash(in);}
+                if(!MessageDigest.isEqual(expected,actual))throw new IOException(getString(R.string.error_verify));
+                double verify=(SystemClock.elapsedRealtimeNanos()-verifyStart)/1e9;
+                String report=getString(R.string.transfer_metrics,local.length(),produced.length(),preparation,produced.length()/1e6/writeSeconds,verify);
+                runOnUiThread(()->metrics.setText(report));
+            }catch(Exception e){try{DocumentsContract.deleteDocument(getContentResolver(),output);}catch(Exception ignored){}throw new IOException(e.getMessage()==null?getString(R.string.error_write):e.getMessage(),e);}
         }finally{clean(stage);}
+    }
+    private void preview(boolean encoded){
+        if(busy||files.isEmpty())return;
+        busy=true;previewing=true;stopPreview=false;refresh();
+        Uri source=files.get(0);int rate=RATES[selectedMode],preset=fxMode.getSelectedItemPosition();boolean allow=lossy.isChecked();
+        previewStatus.setText(R.string.preview_preparing);
+        worker.execute(()->{
+            File stage=new File(getCacheDir(),"preview-"+UUID.randomUUID());
+            AudioTrack track=null;AudioFocusRequest focus=null;AudioManager manager=(AudioManager)getSystemService(Context.AUDIO_SERVICE);
+            int finalState=R.string.preview_finished;
+            try{
+                if(!stage.mkdir())throw new IOException(getString(R.string.error_cache));
+                File local=new File(stage,"track.audio");
+                try(InputStream in=getContentResolver().openInputStream(source);OutputStream out=new FileOutputStream(local)){copy(in,out);}
+                File selected=local;String detail=getString(R.string.preview_unchanged);
+                if(encoded&&!stopPreview){
+                    String name=importNative(local.getAbsolutePath(),stage.getAbsolutePath(),rate,allow);
+                    if(name==null||name.startsWith("ERROR:"))throw new IOException(getString(R.string.error_native));
+                    selected=new File(new File(stage,"Music"),name);
+                    if(!selected.isFile())throw new IOException(getString(R.string.error_output));
+                    if(name.endsWith(".opus"))detail=getString(R.string.preview_changed,local.length(),selected.length());
+                }
+                if(stopPreview){finalState=R.string.preview_stopped;return;}
+                short[] pcm=previewNative(selected.getAbsolutePath(),preset);
+                if(pcm==null||pcm.length==0||pcm.length%2!=0)throw new IOException(getString(R.string.preview_error));
+                if(stopPreview){finalState=R.string.preview_stopped;return;}
+                AudioAttributes attrs=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
+                if(manager==null)throw new IOException(getString(R.string.preview_error));
+                focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attrs)
+                    .setOnAudioFocusChangeListener(change->{if(change<0)stopPreview=true;}).build();
+                if(manager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)throw new IOException(getString(R.string.preview_error));
+                int min=AudioTrack.getMinBufferSize(48000,AudioFormat.CHANNEL_OUT_STEREO,AudioFormat.ENCODING_PCM_16BIT);
+                if(min<=0)throw new IOException(getString(R.string.preview_error));
+                track=new AudioTrack.Builder().setAudioAttributes(attrs).setAudioFormat(new AudioFormat.Builder().setSampleRate(48000).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()).setBufferSizeInBytes(Math.max(min,8192)).setTransferMode(AudioTrack.MODE_STREAM).build();
+                if(track.getState()!=AudioTrack.STATE_INITIALIZED)throw new IOException(getString(R.string.preview_error));
+                final String report=detail;runOnUiThread(()->previewStatus.setText(getString(R.string.preview_playing,report)));
+                track.play();int at=0;
+                while(at<pcm.length&&!stopPreview){
+                    int n=track.write(pcm,at,Math.min(2048,pcm.length-at),AudioTrack.WRITE_BLOCKING);
+                    if(n<=0)throw new IOException(getString(R.string.preview_error));
+                    at+=n;
+                }
+                long deadline=SystemClock.elapsedRealtime()+2000;
+                while(!stopPreview&&Integer.toUnsignedLong(track.getPlaybackHeadPosition())<at/2&&SystemClock.elapsedRealtime()<deadline)SystemClock.sleep(20);
+                if(stopPreview)finalState=R.string.preview_stopped;
+            }catch(Exception e){finalState=stopPreview?R.string.preview_stopped:R.string.preview_error;}
+            finally{
+                if(track!=null){try{track.pause();track.flush();}catch(Exception ignored){}track.release();}
+                if(focus!=null&&manager!=null)manager.abandonAudioFocusRequest(focus);
+                clean(stage);
+                final int state=finalState;
+                runOnUiThread(()->{busy=false;previewing=false;previewStatus.setText(state);refresh();});
+            }
+        });
     }
     private void begin(){
         if(busy||files.isEmpty()||tree==null)return;
