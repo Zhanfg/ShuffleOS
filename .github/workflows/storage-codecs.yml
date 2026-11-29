@@ -61,3 +61,11 @@ jobs:
           ffmpeg -v error -y -f lavfi -i "sine=frequency=997:duration=1" -c:a pcm_s16le build/track.wav
           mcopy -i build/disk.img build/track.wav ::TRACK.WAV
           ./build/test_fat32 build/disk.img build/track.wav
+          cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Iinclude src/fat32.c src/library.c src/player.c src/wav.c tests/test_library.c -o build/test_library
+          arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -marm -mfloat-abi=soft -Os -ffreestanding -Wall -Wextra -Werror -Iinclude -c src/library.c -o build/library.o
+          mdel -i build/disk.img ::TRACK.WAV
+          mmd -i build/disk.img ::Music ::Music/Album
+          mcopy -i build/disk.img build/track.wav '::Music/Album/Long track name.wav'
+          mcopy -i build/disk.img build/track.wav '::Music/Album/Second track.wav'
+          mcopy -i build/disk.img build/track.wav '::Music/Album/音乐.wav'
+          ./build/test_library build/disk.img

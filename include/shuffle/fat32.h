@@ -9,4 +9,6 @@ int fat32_mount(struct fat32 *,fat_read_sector,void *,uint32_t,uint32_t);
 /* Root-only 8.3 filename, canonical padded 11-byte uppercase representation. */
 int fat32_find(struct fat32 *,const char name[11],struct fat_file *);
 int fat32_read(void *,uint32_t,uint8_t *,size_t);
+typedef int (*fat_visit)(void *,const char *,const struct fat_file *);
+int fat32_walk(struct fat32 *,fat_visit,void *);
 #endif

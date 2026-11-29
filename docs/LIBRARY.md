@@ -1,0 +1,3 @@
+# Music library
+
+FAT32 read-only traversal now supports nested directories, validated VFAT long names and UTF-16 to UTF-8 (including surrogate pairs), with short-name fallback. Bounded path/depth/entries and ancestor checks prevent unbounded recursion; no dynamic allocation. Scanner emits borrowed file handles and names, with content signature hints, not a proof of complete decodability. M4A classification does not distinguish AAC/ALAC until a demuxer parses the track. AIFC is not supported. The test exercises actual FAT images, nested names, Unicode, and WAV playback directly from a file handle. No writes, persistent index, USB MSC, or hardware NAND support yet.
