@@ -5,6 +5,7 @@ on:
     paths:
       - tools/firmware.py
       - tools/mse_inventory.py
+      - tools/audio_evidence.py
       - tools/img1_inventory.py
       - .github/workflows/firmware-inventory.yml
 permissions:
