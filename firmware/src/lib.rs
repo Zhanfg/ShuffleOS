@@ -11,6 +11,7 @@ pub mod hal;
 pub mod kernel;
 pub mod library;
 pub mod wave;
+pub mod aiff;
 pub mod mix;
 pub mod update;
 pub mod msc;

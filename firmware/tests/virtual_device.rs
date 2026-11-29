@@ -33,7 +33,7 @@ fn disk_to_pcm_and_usb_roundtrip(){
     let Ok(path)=std::env::var("SHUFFLE_VIRTUAL_DISK")else{eprintln!("real image fixture is supplied by dedicated CI");return};
     // Only an ordinary scratch image, never a device node.
     assert!(std::fs::metadata(&path).unwrap().is_file());
-    let f=OpenOptions::new().read(true).write(true).open(path).unwrap();let count=(f.metadata().unwrap().len()/512) as u32;
+    let f=OpenOptions::new().read(true).write(true).open(&path).unwrap();let count=(f.metadata().unwrap().len()/512) as u32;
     let mut s=System::<_,32>::boot(Disk(f,count)).unwrap();
     assert_eq!(s.tracks().len(),2);assert_eq!(s.owner(),Owner::Firmware);
     s.mode(Repeat::All);assert_eq!(s.next(false),Some(1));assert_eq!(s.previous(),Some(0));
@@ -56,7 +56,21 @@ fn disk_to_pcm_and_usb_roundtrip(){
     assert_eq!(s.usb(&cbw(0x28,512,true,0,1),&[],&mut result).unwrap().status,0);assert_eq!(sector,result);
     assert_eq!(s.usb(&cbw(0x28,512,true,count,1),&[],&mut result).unwrap().status,1);
     assert_eq!(s.usb(&cbw(0x35,0,false,0,0),&[],&mut []).unwrap().status,0);
-    s.reclaim().unwrap();assert_eq!(s.tracks().len(),2);assert_eq!(s.owner(),Owner::Firmware);
+    // Host prepares a second FAT image using a real filesystem implementation;
+    // submit its changed sectors through the virtual USB command path.
+    let mut before=File::open(&path).unwrap();let mut after=File::open(std::env::var("SHUFFLE_VIRTUAL_AFTER").unwrap()).unwrap();
+    let mut old=[0u8;512];let mut new=[0u8;512];let mut changed=0;
+    for lba in 0..count{
+        before.read_exact(&mut old).unwrap();after.read_exact(&mut new).unwrap();
+        if old!=new{assert_eq!(s.usb(&cbw(0x2a,512,false,lba,1),&new,&mut []).unwrap().status,0);changed+=1;}
+    }
+    assert!(changed>0);
+    s.reclaim().unwrap();assert_eq!(s.tracks().len(),3);assert_eq!(s.owner(),Owner::Firmware);
+    let idx=s.tracks().iter().position(|t|t.path().ends_with(b"Added.aiff")).unwrap();s.select(idx).unwrap();
+    let mut second=Capture{samples:vec![],wait:false};
+    {let mut session=s.open(0).unwrap();loop{match session.step(&mut second){Status::Progress=>{},Status::Eof=>break,x=>panic!("{x:?}")}}assert_eq!(session.frames(),44100);}
+    assert_eq!(second.samples,cap.samples);
+    println!("USB imported AIFF and rescanned: {changed} changed sectors, 44100 stereo frames exact");
     println!("Virtual device FAT32 -> stereo PCM exact, USB exclusivity/read/write/flush/rescan PASS (44100 frames)");
 }
 struct Staging{data:Vec<u8>,trial:bool,minimum:u64,rolled:bool}

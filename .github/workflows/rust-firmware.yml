@@ -27,7 +27,12 @@ jobs:
           mcopy -i build/virtual.img build/virtual.wav '::Music/First.wav'
           mcopy -i build/virtual.img build/virtual.wav '::Music/音乐.wav'
           mcopy -i build/virtual.img build/virtual.wav '::Voice/First.wav'
-          SHUFFLE_VIRTUAL_DISK="$PWD/build/virtual.img" SHUFFLE_VIRTUAL_PCM="$PWD/build/virtual.pcm" cargo +1.85.1 test --manifest-path firmware/Cargo.toml --locked --test virtual_device -- --nocapture
+          cp build/virtual.img build/virtual-after.img
+          ffmpeg -v error -y -i build/virtual.wav -c:a pcm_s24be build/Added.aiff
+          mcopy -i build/virtual-after.img build/Added.aiff ::Music/Added.aiff
+          SHUFFLE_VIRTUAL_AFTER="$PWD/build/virtual-after.img" SHUFFLE_VIRTUAL_DISK="$PWD/build/virtual.img" SHUFFLE_VIRTUAL_PCM="$PWD/build/virtual.pcm" cargo +1.85.1 test --manifest-path firmware/Cargo.toml --locked --test virtual_device -- --nocapture
+          cargo +1.85.1 run --manifest-path firmware/Cargo.toml --release --locked --example virtual_player -- build/virtual.img 0 build/virtual-output.pcm 0
+          cmp build/virtual.pcm build/virtual-output.pcm
       - name: Mixed C/Rust core with original fixtures
         run: |
           mkdir -p build

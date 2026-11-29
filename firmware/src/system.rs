@@ -1,7 +1,7 @@
 //! An integrated portable system: indexed storage, selected track, PCM session,
  //! and exclusive USB export/reclaim. Actual device drivers remain separate.
 use crate::{audio::Format,fat::{File,Volume},hal::{BlockDevice,Ownership,Owner},
-library::{Library,Order,Repeat,Track},msc::{Msc,Reply},wave::{Source,Wave},player::{Block,Sink,State,Status},fx::Fx,Error};
+library::{Library,Order,Repeat,Track},msc::{Msc,Reply},wave::{Source,Wave},aiff::Aiff,player::{Block,Decoder,Sink,State,Status},fx::Fx,Error};
 pub struct System<D:BlockDevice,const N:usize>{
     disk:D,ownership:Ownership,volume:Option<Volume>,index:Library<N>,order:Order,msc:Msc
 }
@@ -35,9 +35,9 @@ impl<D:BlockDevice,const N:usize> System<D,N>{
     pub fn open(&mut self,preset:u32)->Result<Session<'_,D>,Error>{
         if self.owner()!=Owner::Firmware{return Err(Error::Invalid)}
         let track=*self.index.tracks().get(self.order.current().ok_or(Error::Invalid)?).ok_or(Error::Bounds)?;
-        if track.format!=Format::Wav{return Err(Error::Unsupported)}
         let source=FatSource{disk:&mut self.disk,volume:self.volume.ok_or(Error::Invalid)?,file:track.file};
-        Ok(Session{decoder:Wave::open(source)?,state:State::new(),fx:Fx::new(preset)?,paused:false,frames:0})
+        let decoder=match track.format{Format::Wav=>PcmDecoder::Wave(Wave::open(source)?),Format::Aiff=>PcmDecoder::Aiff(Aiff::open(source)?),_=>return Err(Error::Unsupported)};
+        Ok(Session{decoder,state:State::new(),fx:Fx::new(preset)?,paused:false,frames:0})
     }
 }
 struct FatSource<'a,D>{disk:&'a mut D,volume:Volume,file:File}
@@ -45,7 +45,11 @@ impl<D:BlockDevice> Source for FatSource<'_,D>{
     fn size(&self)->u32{self.file.size}
     fn read(&mut self,offset:u32,out:&mut[u8])->Result<(),Error>{self.volume.read(self.disk,self.file,offset,out)}
 }
-pub struct Session<'a,D>{decoder:Wave<FatSource<'a,D>>,state:State,fx:Fx,paused:bool,frames:u64}
+enum PcmDecoder<S>{Wave(Wave<S>),Aiff(Aiff<S>)}
+impl<S:Source> Decoder for PcmDecoder<S>{
+    fn pull(&mut self,pcm:&mut[i16])->Result<Block,Error>{match self{Self::Wave(v)=>v.pull(pcm),Self::Aiff(v)=>v.pull(pcm)}}
+}
+pub struct Session<'a,D>{decoder:PcmDecoder<FatSource<'a,D>>,state:State,fx:Fx,paused:bool,frames:u64}
 struct Processed<'a,S>{sink:&'a mut S,fx:&'a mut Fx,frames:&'a mut u64}
 impl<S:Sink> Sink for Processed<'_,S>{
     fn submit(&mut self,pcm:&[i16],block:Block)->Result<bool,Error>{
