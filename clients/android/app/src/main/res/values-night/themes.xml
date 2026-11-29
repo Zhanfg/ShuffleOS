@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.ShuffleImport" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#ABC7FF</item>
+        <item name="colorOnPrimary">#002F65</item>
+        <item name="colorPrimaryContainer">#244881</item>
+        <item name="colorOnPrimaryContainer">#D8E2FF</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>
