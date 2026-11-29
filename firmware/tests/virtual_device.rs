@@ -47,6 +47,33 @@ fn disk_to_pcm_and_usb_roundtrip(){
     }
     let expected=std::fs::read(std::env::var("SHUFFLE_VIRTUAL_PCM").unwrap()).unwrap();
     let actual:Vec<u8>=cap.samples.iter().flat_map(|p|p.to_le_bytes()).collect();assert_eq!(actual,expected);
+    // Resume at a real frame, change PEQ, and mix a decoded mono prompt.
+    use shuffle_core::{journal::{Slots,RECORD_BYTES},tuning::{Band,Eq},mix::Prompt};
+    struct ResumeSlots([[u8;RECORD_BYTES];2]);
+    impl Slots for ResumeSlots{
+        fn read(&mut self,n:usize,b:&mut[u8;RECORD_BYTES])->Result<(),Error>{*b=self.0[n];Ok(())}
+        fn write(&mut self,n:usize,b:&[u8;RECORD_BYTES])->Result<(),Error>{self.0[n]=*b;Ok(())}
+        fn flush(&mut self)->Result<(),Error>{Ok(())}
+    }
+    let mut slots=ResumeSlots([[0;RECORD_BYTES];2]);
+    let bookmark={let mut session=s.open(0).unwrap();session.seek(100).unwrap();
+        assert!(session.seek(999999).is_err());assert_eq!(session.frames(),100);
+        session.save_resume(&mut slots).unwrap()};
+    let mut mixed=Capture{samples:vec![],wait:true};
+    {
+        let mut session=s.open_resume(bookmark,0).unwrap();
+        session.set_eq(Some(Eq::new(&[Band::BYPASS],44100,16384,32767).unwrap())).unwrap();
+        let mut prompt=Prompt::new(&[1000,-1000],44100,16384).unwrap();
+        assert_eq!(session.step_with_voice(&mut mixed,&mut prompt),Status::Wait);
+        assert_eq!(prompt.remaining(),2);assert_eq!(session.frames(),100);
+        assert!(session.set_eq(None).is_err());
+        assert_eq!(session.step(&mut mixed),Status::Error);
+        assert_eq!(session.step_with_voice(&mut mixed,&mut prompt),Status::Progress);
+        assert_eq!(prompt.remaining(),0);assert_eq!(session.frames(),164);
+    }
+    let mut expected_mix:Vec<i16>=cap.samples[200..328].iter().map(|&x|x/2).collect();
+    mix::voice(&mut expected_mix[..4],&[1000,-1000],2,16384).unwrap();
+    assert_eq!(mixed.samples,expected_mix);
     let mut sector=[0;512];let mut result=[0;512];
     assert!(s.usb(&cbw(0x28,512,true,0,1),&[],&mut sector).is_err());
     s.export().unwrap();assert!(s.open(0).is_err());assert!(s.tracks().is_empty());
@@ -66,10 +93,12 @@ fn disk_to_pcm_and_usb_roundtrip(){
     }
     assert!(changed>0);
     s.reclaim().unwrap();assert_eq!(s.tracks().len(),3);assert_eq!(s.owner(),Owner::Firmware);
+    assert!(s.open_resume(bookmark,0).is_err());
     let idx=s.tracks().iter().position(|t|t.path().ends_with(b"Added.aiff")).unwrap();s.select(idx).unwrap();
     let mut second=Capture{samples:vec![],wait:false};
     {let mut session=s.open(0).unwrap();loop{match session.step(&mut second){Status::Progress=>{},Status::Eof=>break,x=>panic!("{x:?}")}}assert_eq!(session.frames(),44100);}
     assert_eq!(second.samples,cap.samples);
+    println!("Resume, exact seek, custom EQ and transactional voice overlay PASS");
     println!("USB imported AIFF and rescanned: {changed} changed sectors, 44100 stereo frames exact");
     println!("Virtual device FAT32 -> stereo PCM exact, USB exclusivity/read/write/flush/rescan PASS (44100 frames)");
 }

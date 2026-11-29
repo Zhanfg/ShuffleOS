@@ -5,13 +5,25 @@ pub struct Track{pub file:File,pub format:Format,path:[u8;256],len:u16}
 impl Track{
     const EMPTY:Self=Self{file:File{first:0,size:0},format:Format::Unknown,path:[0;256],len:0};
     pub fn path(&self)->&[u8]{&self.path[..usize::from(self.len)]}
+    /// Resume identity is a non-cryptographic path/geometry fingerprint.
+    pub fn identity(&self)->u64{
+        let mut h=hash(0xcbf29ce484222325,self.path());
+        h=hash(h,&self.file.first.to_le_bytes());
+        h=hash(h,&self.file.size.to_le_bytes());hash(h,&(self.format as u32).to_le_bytes())
+    }
 }
+fn hash(mut h:u64,bytes:&[u8])->u64{for &b in bytes{h^=u64::from(b);h=h.wrapping_mul(0x100000001b3);}h}
 pub struct Library<const N:usize>{tracks:[Track;N],len:usize}
 impl<const N:usize> Default for Library<N>{fn default()->Self{Self::new()}}
 impl<const N:usize> Library<N>{
     pub const fn new()->Self{Self{tracks:[Track::EMPTY;N],len:0}}
     pub fn tracks(&self)->&[Track]{&self.tracks[..self.len]}
     pub fn clear(&mut self){self.len=0;}
+    pub fn identity(&self)->u64{
+        let mut h=0xcbf29ce484222325;
+        for t in self.tracks(){h=hash(h,&t.identity().to_le_bytes());}
+        h
+    }
     pub fn scan(&mut self,volume:&Volume,dev:&mut impl Sectors)->Result<(),Error>{
         self.clear();
         // Limit index candidates by known extensions. Do not index voice prompts.
