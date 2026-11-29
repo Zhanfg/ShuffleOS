@@ -1,5 +1,5 @@
 import unittest
-from tools.audio_evidence import profile,entropy
+from tools.audio_evidence import profile,entropy,structure
 from tools.compare_audio_evidence import compare
 
 class AudioEvidence(unittest.TestCase):
@@ -18,3 +18,11 @@ class AudioEvidence(unittest.TestCase):
         r=lambda data:{"file":"fixture","details":{"mse":{"audio_evidence":profile(data,[s])}}}
         self.assertTrue(compare([r(b"abc"),r(b"abc")])["mp3d"]["same_hash"])
         self.assertFalse(compare([r(b"abc"),r(b"abd")])["mp3d"]["same_hash"])
+
+    def test_structure(self):
+        s=structure(b"\x01\x02\x03\x00"+b"\xff"*4+b"\x00"*8)
+        self.assertEqual(s["nonzero_extent"],8)
+        self.assertEqual(s["trailing_zero_bytes"],8)
+        self.assertEqual(s["words_high_byte_zero"],1)
+        self.assertEqual(s["words_high_byte_ff"],1)
+        self.assertFalse(s["isa_identified"])
