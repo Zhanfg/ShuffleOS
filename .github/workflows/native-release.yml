@@ -1,0 +1,53 @@
+name: Promote tested native importer
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: 'Successful native-clients main run ID tested by the owner'
+        required: true
+        type: string
+      tag:
+        description: 'Stable tag, e.g. importer-v0.1.0'
+        required: true
+        type: string
+      confirmation:
+        description: 'Enter I_TESTED_THIS_BUILD only after testing all three clients'
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify tested artifact provenance and publish exact bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.candidate_run }}
+          TAG: ${{ inputs.tag }}
+          CONFIRM: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$CONFIRM" = I_TESTED_THIS_BUILD
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$TAG" =~ ^importer-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
+          jq -e '.status=="completed" and .conclusion=="success" and .head_branch=="main" and (.path|split("@")[0])==".github/workflows/native-clients.yml" and (.event=="push" or .event=="workflow_dispatch")' "$RUNNER_TEMP/run.json"
+          sha="$(jq -r .head_sha "$RUNNER_TEMP/run.json")"
+          git merge-base --is-ancestor "$sha" origin/main
+          mkdir -p release
+          for platform in linux-x64 windows-x64 android-arm64 source; do
+            gh run download "$RUN_ID" --name "native-$platform" --dir "release/$platform"
+            (cd "release/$platform"; sha256sum -c SHA256SUMS; grep -Fx "sha=$sha" manifest.txt; grep -Fx "platform=$platform" manifest.txt)
+          done
+          grep -Fx 'release_signed=1' release/android-arm64/manifest.txt
+          # Package corresponding complete source and license files.
+          tar -czf release/ShuffleImport-corresponding-source.tar.gz -C release/source .
+          (cd release; sha256sum linux-x64/ShuffleImport-linux-x64.tar.gz windows-x64/ShuffleImport-windows-x64.zip android-arm64/ShuffleImport-android-arm64.apk ShuffleImport-corresponding-source.tar.gz > SHA256SUMS)
+          gh release create "$TAG" --target "$sha" --title "ShuffleImport $TAG" --notes "Owner-approved native client candidate from Actions run $RUN_ID, commit $sha. Not a ShuffleOS firmware release. Exact tested binary artifacts." release/linux-x64/ShuffleImport-linux-x64.tar.gz release/windows-x64/ShuffleImport-windows-x64.zip release/android-arm64/ShuffleImport-android-arm64.apk release/ShuffleImport-corresponding-source.tar.gz release/SHA256SUMS
