@@ -5,8 +5,10 @@ import struct
 import zipfile
 try:
     from .img1_inventory import inspect_img1
+    from .audio_evidence import profile
 except ImportError:
     from img1_inventory import inspect_img1
+    from audio_evidence import profile
 
 def observations(data):
     # Record only offsets of known short format markers, not binary content.
@@ -80,6 +82,7 @@ def details(archive):
         result["members"].append({"name": name, "sha256": hashlib.sha256(payload).hexdigest(), "marker_offsets": observations(payload) if not name.endswith(".plist") else {}})
         if name == "Firmware.MSE":
             result["mse"] = mse_directory(payload)
+            result["mse"]["audio_evidence"] = profile(payload,result["mse"].get("sections",[]))
             offsets = {x["stored_offset"] for x in result["mse"].get("sections",[]) if "stored_offset" in x}
             result["mse"]["img1_candidates"] = [r for off in sorted(offsets) if (r := inspect_img1(payload,off)) is not None]
         elif name == "Bootloader.rb3" or name.endswith(".dfu"):
