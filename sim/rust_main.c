@@ -30,13 +30,19 @@ static int lyric(void *ctx,uint32_t ms,const char *p,size_t n){
     ++*v;return 0;
 }
 static int test(void){
+    semihost(4,"ABI\n");
     if(shuffle_rs_state_size()!=sizeof(struct shuffle_rs_state)||shuffle_rs_fx_size()!=sizeof(struct shuffle_fx)||shuffle_rs_fat_size()!=sizeof(struct fat32))return 10;
+    semihost(4,"PROBE\n");
     if(audio_probe((const uint8_t*)"fLaC",4)!=AUDIO_FLAC)return 11;
+    semihost(4,"LYRICS\n");
     unsigned n=0;const char line[]="[00:01.23]hi";
     if(lrc_line(line,sizeof line-1,lyric,&n)||n!=1)return 12;
+    semihost(4,"FX_PURE\n");
     struct shuffle_fx fx;int16_t pcm[4]={1000,-1000,100,-100},out[4];
     if(fx_init(&fx,FX_PURE)||fx_process(&fx,pcm,out,2,2,44100)||memcmp(pcm,out,sizeof pcm))return 13;
+    semihost(4,"FX_BASS\n");
     if(fx_init(&fx,FX_BASS)||fx_process(&fx,pcm,out,2,2,44100))return 14;
+    semihost(4,"PLAYBACK\n");
     return playback_fixture_test();
 }
 void sim_main(void){

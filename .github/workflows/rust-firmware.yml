@@ -74,7 +74,7 @@ jobs:
       - name: Bare-metal hybrid link and C baseline
         run: |
           mkdir -p build
-          RUSTFLAGS="-C target-cpu=cortex-a5" cargo +1.85.1 rustc --manifest-path firmware/Cargo.toml --target armv7a-none-eabi --release --locked --features ffi --crate-type staticlib
+          RUSTFLAGS="-C target-cpu=cortex-a5 -C target-feature=-neon,-vfp2,-vfp3,-vfp4" cargo +1.85.1 rustc --manifest-path firmware/Cargo.toml --target armv7a-none-eabi --release --locked --features ffi --crate-type staticlib
           lib=firmware/target/armv7a-none-eabi/release/libshuffle_core.a
           common=(-mcpu=cortex-a5 -marm -mfloat-abi=soft -std=gnu11 -Os -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -ffunction-sections -fdata-sections -nostdlib -Iinclude -Itests -T sim/virt.ld -Wl,--gc-sections)
           arm-none-eabi-gcc "${common[@]}" sim/start.S sim/main.c src/player.c src/wav.c -lgcc -o build/c-sim.elf
@@ -85,7 +85,8 @@ jobs:
         run: |
           set -o pipefail
           for name in c-sim rust-sim rust-full-sim; do
-            timeout 30s qemu-system-arm -M virt -cpu cortex-a15 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -kernel "build/$name.elf" 2>&1 | tee "build/$name.log"
+            echo "Running $name"
+            timeout 30s qemu-system-arm -M virt -cpu cortex-a15 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -kernel "build/$name.elf" 2>&1 | tee "build/$name.log" || { timeout 3s qemu-system-arm -M virt -cpu cortex-a15 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -d in_asm -D build/trace.log -kernel "build/$name.elf" || true; tail -100 build/trace.log; exit 1; }
             grep -Fx SHUFFLE_SIM_PASS "build/$name.log"
           done
       - uses: actions/upload-artifact@v4
