@@ -5,7 +5,7 @@
 enum fx_preset { FX_PURE, FX_ELECTRONIC, FX_BASS, FX_VOCAL, FX_SPATIAL };
 struct fx_history { int32_t x1,x2,y1,y2; };
 struct shuffle_fx {
-    enum fx_preset preset;
+    uint32_t preset;
     uint32_t rate;
     uint16_t channels;
     struct fx_history eq[2][10];

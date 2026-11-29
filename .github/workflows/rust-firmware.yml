@@ -1,0 +1,97 @@
+name: Rust firmware migration
+on:
+  push:
+    paths: ['firmware/**','include/**','src/**','tests/**','sim/**','.github/workflows/rust-firmware.yml']
+  pull_request:
+    paths: ['firmware/**','include/**','src/**','tests/**','sim/**','.github/workflows/rust-firmware.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust-host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.85.1 --profile minimal
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg dosfstools mtools
+      - name: Rust safe core tests
+        run: cargo +1.85.1 test --manifest-path firmware/Cargo.toml --locked
+      - name: Mixed C/Rust core with original fixtures
+        run: |
+          mkdir -p build
+          cargo +1.85.1 rustc --manifest-path firmware/Cargo.toml --release --locked --features ffi --crate-type staticlib
+          rustlib=firmware/target/release/libshuffle_core.a
+          common=(-std=c11 -O2 -Wall -Wextra -Werror -DSHUFFLE_RUST_CORE -Iinclude)
+          bridge=(src/rust_bridge.c "$rustlib" -lm -ldl -pthread)
+          cc "${common[@]}" -Dfx_init=c_fx_init -Dfx_reset=c_fx_reset -Dfx_process=c_fx_process -c src/fx.c -o build/fx-reference.o
+          cc "${common[@]}" tests/test_rust_bridge.c build/fx-reference.o "${bridge[@]}" -o build/parity
+          ./build/parity
+          cc "${common[@]}" tests/test_audio_probe.c "${bridge[@]}" -o build/probe
+          ./build/probe
+          cc "${common[@]}" tests/test_lyrics.c "${bridge[@]}" -o build/lyrics
+          ./build/lyrics
+          cc "${common[@]}" tests/test_player.c src/player.c src/wav.c "${bridge[@]}" -o build/player
+          ./build/player
+          cc "${common[@]}" tests/test_fat32.c "${bridge[@]}" -o build/fat32
+          cc "${common[@]}" tests/test_library.c src/library.c src/player.c src/wav.c "${bridge[@]}" -o build/library
+          cc "${common[@]}" tests/test_voice.c src/voice.c "${bridge[@]}" -o build/voice
+          truncate -s 64M build/disk.img
+          mkfs.fat -F 32 -s 1 build/disk.img
+          ffmpeg -v error -y -f lavfi -i 'sine=frequency=997:duration=1' -c:a pcm_s16le build/track.wav
+          mcopy -i build/disk.img build/track.wav ::TRACK.WAV
+          ./build/fat32 build/disk.img build/track.wav
+          mdel -i build/disk.img ::TRACK.WAV
+          mmd -i build/disk.img ::Music ::Music/Album ::Voice
+          mcopy -i build/disk.img build/track.wav '::Music/Album/Long track name.wav'
+          mcopy -i build/disk.img build/track.wav '::Music/Album/Second track.wav'
+          mcopy -i build/disk.img build/track.wav '::Music/Album/音乐.wav'
+          ffmpeg -v error -y -f lavfi -i 'sine=frequency=997:duration=1' -ac 1 -c:a libopus -b:a 16k build/prompt.opus
+          mcopy -i build/disk.img build/prompt.opus '::Voice/Long track name.wav.opus'
+          ./build/library build/disk.img
+          ./build/voice build/disk.img
+      - name: Build and exercise five codecs through migrated session
+        run: |
+          curl -fsSL https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz -o build/opus.tar.gz
+          echo '65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1  build/opus.tar.gz' | sha256sum -c -
+          tar -xf build/opus.tar.gz -C build
+          (cd build/opus-1.5.2; ./configure --enable-fixed-point --disable-shared --disable-extra-programs --disable-doc --disable-rtcd --disable-intrinsics; make -j2)
+          cc -std=c11 -O2 -DSHUFFLE_RUST_CORE -Iinclude -Ithird_party/minimp3 -Ithird_party/dr_flac -Ibuild/opus-1.5.2/include src/session.c src/library.c src/player.c src/wav.c src/aiff.c src/mp3.c src/flac.c src/opus_stream.c src/rust_bridge.c tests/test_session.c firmware/target/release/libshuffle_core.a build/opus-1.5.2/.libs/libopus.a -lm -ldl -pthread -o build/session
+          truncate -s 64M build/session.img
+          mkfs.fat -F 32 -s 1 build/session.img
+          mmd -i build/session.img ::Music
+          for spec in wav:pcm_s16le aiff:pcm_s16be mp3:libmp3lame flac:flac opus:libopus m4a:aac; do
+            ext=${spec%:*}; codec=${spec#*:}
+            ffmpeg -v error -y -f lavfi -i 'sine=frequency=997:sample_rate=44100:duration=1' -ac 2 -c:a "$codec" "build/track.$ext"
+            mcopy -i build/session.img "build/track.$ext" "::Music/Track.$ext"
+          done
+          ./build/session build/session.img
+  rust-arm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.85.1 --profile minimal --target armv7a-none-eabi
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi qemu-system-arm
+      - name: Bare-metal hybrid link and C baseline
+        run: |
+          mkdir -p build
+          RUSTFLAGS="-C target-cpu=cortex-a5 -C target-feature=-neon,-vfp2,-vfp3,-vfp4" cargo +1.85.1 rustc --manifest-path firmware/Cargo.toml --target armv7a-none-eabi --release --locked --features ffi --crate-type staticlib
+          lib=firmware/target/armv7a-none-eabi/release/libshuffle_core.a
+          common=(-mcpu=cortex-a5 -marm -mfloat-abi=soft -std=gnu11 -Os -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -mno-unaligned-access -fno-merge-constants -ffunction-sections -fdata-sections -nostdlib -Iinclude -Itests -T sim/virt.ld -Wl,--gc-sections)
+          arm-none-eabi-gcc "${common[@]}" sim/start.S sim/main.c src/player.c src/wav.c -lgcc -o build/c-sim.elf
+          arm-none-eabi-gcc "${common[@]}" -DSHUFFLE_RUST_CORE sim/start.S sim/main.c src/player.c src/wav.c "$lib" -lgcc -o build/rust-sim.elf
+          arm-none-eabi-gcc "${common[@]}" -DSHUFFLE_RUST_CORE sim/start.S sim/rust_main.c src/player.c src/wav.c src/rust_bridge.c "$lib" -lgcc -o build/rust-full-sim.elf
+          arm-none-eabi-size build/*sim.elf | tee build/sizes.txt
+      - name: Execute bare-metal ARM fixtures (not Shuffle hardware)
+        run: |
+          set -o pipefail
+          for name in c-sim rust-sim rust-full-sim; do
+            echo "Running $name"
+            timeout 30s qemu-system-arm -M virt -cpu cortex-a15 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -kernel "build/$name.elf" 2>&1 | tee "build/$name.log" || { timeout 3s qemu-system-arm -M virt -cpu cortex-a15 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -d in_asm,int -D build/trace.log -kernel "build/$name.elf" || true; grep -B 20 -A 10 -m 1 -Ei 'undefined instruction|data abort|prefetch abort' build/trace.log || true; head -250 build/trace.log; arm-none-eabi-objdump -d --disassemble=shuffle_rs_lyrics "build/$name.elf"; exit 1; }
+            grep -Fx SHUFFLE_SIM_PASS "build/$name.log"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-arm-simulation-NOT-FLASHABLE
+          path: |
+            build/sizes.txt
+            build/*sim.log

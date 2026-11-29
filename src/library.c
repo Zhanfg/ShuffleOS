@@ -1,4 +1,10 @@
 #include "shuffle/library.h"
+#ifdef SHUFFLE_RUST_CORE
+#include "shuffle/rust_core.h"
+enum music_format music_classify(const char *path,const uint8_t *p,size_t n){
+    return (enum music_format)shuffle_rs_classify(path,p,n);
+}
+#else
 static int eq(const uint8_t *p,const char *s,size_t n){for(size_t i=0;i<n;++i)if(p[i]!=(uint8_t)s[i])return 0;return 1;}
 static int ext(const char *path,const char *suffix){
     const char *p=0;
@@ -27,6 +33,7 @@ enum music_format music_classify(const char *path,const uint8_t *p,size_t n){
     }
     return MUSIC_UNKNOWN;
 }
+#endif
 struct scan_ctx {music_visit visit;void *ctx;uint32_t count;};
 static int entry(void *ctx,const char *path,const struct fat_file *file){
     struct scan_ctx *s=ctx;

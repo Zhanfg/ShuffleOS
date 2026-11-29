@@ -3,3 +3,5 @@
 *.ipsw
 *.bin
 __pycache__/
+
+/firmware/target/

@@ -1,0 +1,28 @@
+#![no_std]
+#![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(all(feature = "ffi", not(target_os = "none")))]
+extern crate std;
+pub mod audio;
+pub mod lyrics;
+pub mod player;
+pub mod fat;
+pub mod fx;
+#[cfg(feature = "ffi")]
+mod ffi;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Error {
+    Invalid,
+    Io,
+    Bounds,
+    Unsupported,
+    Cycle,
+    Capacity,
+}
+
+#[cfg(all(feature = "ffi", not(test), target_os = "none"))]
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo<'_>) -> ! {
+    // No board-specific reset register assumptions.
+    loop { core::hint::spin_loop(); }
+}
