@@ -23,10 +23,10 @@ fn create_and_readback(){
     let count=(f.metadata().unwrap().len()/512) as u32;
     let mut d=Disk(f,count);let v=Volume::mount(&mut d,0,count).unwrap();
     let data:Vec<u8>=(0..7000).map(|i|(i*17) as u8).collect();
-    assert!(fat_write::create(&v,&mut d,b"SHUFCONF DAT",&data,&mut [0;1]).is_err());
-    fat_write::create(&v,&mut d,b"SHUFCONF DAT",&data,&mut [0;32]).unwrap();
-    assert!(fat_write::create(&v,&mut d,b"SHUFCONF DAT",b"overwrite",&mut [0;32]).is_err());
-    let mut b=vec![0;data.len()];let file=v.find(&mut d,b"SHUFCONF DAT").unwrap().unwrap();
+    assert!(fat_write::create(&v,&mut d,b"SHUFCONFDAT",&data,&mut [0;1]).is_err());
+    fat_write::create(&v,&mut d,b"SHUFCONFDAT",&data,&mut [0;32]).unwrap();
+    assert!(fat_write::create(&v,&mut d,b"SHUFCONFDAT",b"overwrite",&mut [0;32]).is_err());
+    let mut b=vec![0;data.len()];let file=v.find(&mut d,b"SHUFCONFDAT").unwrap().unwrap();
     v.read(&mut d,file,0,&mut b).unwrap();assert_eq!(b,data);
     fat_write::create(&v,&mut d,b"EMPTY   DAT",b"",&mut []).unwrap();
     assert_eq!(v.find(&mut d,b"EMPTY   DAT").unwrap().unwrap().size,0);
