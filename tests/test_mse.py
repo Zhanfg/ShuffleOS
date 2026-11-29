@@ -28,3 +28,10 @@ class MseTests(unittest.TestCase):
 
     def test_manifest_schema(self):
         self.assertEqual(key_structure({"a":{"b":3}}),{"a":{"b":"int"}})
+
+    def test_nand_at_zero(self):
+        d=bytearray(1024)
+        struct.pack_into("<4s4s8I",d,0,b"DNAN",b"soso",0,512,128,0,0,0,0,0)
+        r=mse_directory(d)
+        self.assertEqual(r["layout"],"nand_at_zero")
+        self.assertEqual(r["sections"][0]["name"],"osos")

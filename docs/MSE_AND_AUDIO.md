@@ -7,3 +7,5 @@ The WAV reader implements little-endian RIFF/WAVE PCM16 mono/stereo with bounded
 Do not flash the compiled objects. M1 remains blocked on real-device recovery and revision evidence.
 
 Initial cloud evidence (run 46205930997): all three Shuffle MSE containers return unknown_header at the conventional header location. The format is not yet parsed on target. Added marker-offset and manifest schema observations to narrow the discrepancy without publishing raw firmware. Marker hits alone are not validated headers.
+
+Second cloud observation (46205995018): all three samples contain DNAN records at 40-byte intervals beginning at zero; IMG1-like markers appear at 8192 and 163840. FirmwarePayload wraps manifest fields. The observer now handles this alternative directory shape. Raw record values are not certified payload boundaries, addresses, or permission to flash.
