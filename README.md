@@ -26,3 +26,5 @@ FLAC decoder and read-only FAT32 prototype: [docs/STORAGE_FLAC.md](docs/STORAGE_
 Native-rate PCM and AIFF: [docs/PCM_RATES.md](docs/PCM_RATES.md).
 
 See [integrated music session](docs/SESSION.md), [extended reference codecs](docs/EXTENDED_CODECS.md), and [music library](docs/LIBRARY.md).
+
+Rust-first firmware migration: [architecture and verification](docs/RUST_MIGRATION.md).

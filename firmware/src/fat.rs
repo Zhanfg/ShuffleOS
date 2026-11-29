@@ -2,7 +2,7 @@
 use crate::Error;
 pub trait Sectors {fn read(&mut self,lba:u32,out:&mut [u8;512])->Result<(),Error>;}
 #[derive(Clone,Copy,Debug)]
-pub struct Volume{pub base:u32,pub total:u32,pub fat:u32,pub data:u32,pub clusters:u32,pub root:u32,pub spc:u8}
+pub struct Volume{pub(crate) base:u32,pub(crate) total:u32,pub(crate) fat:u32,pub(crate) data:u32,pub(crate) clusters:u32,pub(crate) root:u32,pub(crate) spc:u8}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct File{pub first:u32,pub size:u32}
 fn u16le(b:&[u8],i:usize)->u16{u16::from_le_bytes([b[i],b[i+1]])}
