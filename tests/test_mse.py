@@ -1,6 +1,6 @@
 import struct
 import unittest
-from tools.mse_inventory import mse_directory
+from tools.mse_inventory import mse_directory, observations, key_structure
 
 class MseTests(unittest.TestCase):
     def sample(self):
@@ -22,3 +22,9 @@ class MseTests(unittest.TestCase):
         d=self.sample()
         struct.pack_into("<I",d,0x210,0xffffffff)
         with self.assertRaises(ValueError): mse_directory(d)
+
+    def test_marker_limit(self):
+        self.assertEqual(len(observations(b"8443"*20)["8443"]),12)
+
+    def test_manifest_schema(self):
+        self.assertEqual(key_structure({"a":{"b":3}}),{"a":{"b":"int"}})
