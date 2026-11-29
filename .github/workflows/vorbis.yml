@@ -1,0 +1,64 @@
+name: Fixed-point Vorbis execution
+on:
+  push:
+    paths:
+      - src/vorbis.c
+      - include/shuffle/vorbis.h
+      - tests/test_vorbis.c
+      - .github/workflows/vorbis.yml
+  pull_request:
+    paths:
+      - src/vorbis.c
+      - include/shuffle/vorbis.h
+      - tests/test_vorbis.c
+      - .github/workflows/vorbis.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tremor:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [host, arm]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg gcc-arm-linux-gnueabi libc6-dev-armel-cross qemu-user autoconf automake libtool pkg-config
+      - name: Build pinned integer decoder
+        run: |
+          mkdir -p build/ogg build/tremor
+          prefix="$PWD/build/deps"
+          git -C build/ogg init
+          git -C build/ogg fetch --depth=1 https://github.com/xiph/ogg.git e1774cd77f471443541596e09078e78fdc342e4f
+          git -C build/ogg checkout --detach FETCH_HEAD
+          git -C build/tremor init
+          git -C build/tremor fetch --depth=1 https://gitlab.xiph.org/xiph/tremor.git 820fb3237ea81af44c9cc468c8b4e20128e3e5ad
+          git -C build/tremor checkout --detach FETCH_HEAD
+          test "$(git -C build/ogg rev-parse HEAD)" = e1774cd77f471443541596e09078e78fdc342e4f
+          test "$(git -C build/tremor rev-parse HEAD)" = 820fb3237ea81af44c9cc468c8b4e20128e3e5ad
+          opts=()
+          if [ "${{ matrix.target }}" = arm ]; then
+            opts=(--host=arm-linux-gnueabi CFLAGS="-O2 -mcpu=cortex-a5 -mfloat-abi=soft")
+          fi
+          (cd build/ogg; autoreconf -fi; ./configure "${opts[@]}" --prefix="$prefix" --disable-shared; make -j2; make install)
+          (cd build/tremor; autoreconf -fi -I "$prefix/share/aclocal"; PKG_CONFIG_PATH="$prefix/lib/pkgconfig" OGG_CFLAGS="-I$prefix/include" OGG_LIBS="-L$prefix/lib -logg" ./configure "${opts[@]}" --prefix="$prefix" --disable-shared; make -j2; make install)
+      - name: Execute decoder and compare PCM
+        run: |
+          prefix="$PWD/build/deps"
+          inc=(-Iinclude -I"$prefix/include/tremor" -I"$prefix/include")
+          lib=("$prefix/lib/libvorbisidec.a" "$prefix/lib/libogg.a" -lm)
+          if [ "${{ matrix.target }}" = arm ]; then
+            arm-linux-gnueabi-gcc -static -mcpu=cortex-a5 -mfloat-abi=soft -O2 "${inc[@]}" src/vorbis.c src/player.c src/wav.c tests/test_vorbis.c "${lib[@]}" -o build/test_vorbis
+            runner=(qemu-arm -cpu cortex-a15)
+          else
+            cc -std=c11 -fsanitize=address,undefined "${inc[@]}" src/vorbis.c src/player.c src/wav.c tests/test_vorbis.c "${lib[@]}" -o build/test_vorbis
+            runner=()
+          fi
+          for spec in 44100:2 48000:1; do
+            rate=${spec%:*}; channels=${spec#*:}
+            ffmpeg -v error -y -f lavfi -i "sine=frequency=997:sample_rate=$rate:duration=2" -ac "$channels" -c:a libvorbis build/tone.ogg
+            ffmpeg -v error -y -i build/tone.ogg -f s16le build/reference.pcm
+            "${runner[@]}" ./build/test_vorbis build/tone.ogg build/decoded.pcm "$rate" "$channels"
+            python3 tests/compare_pcm.py build/decoded.pcm build/reference.pcm "$rate" "$channels"
+          done
