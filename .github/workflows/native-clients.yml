@@ -1,0 +1,165 @@
+name: Native importer test builds
+on:
+  push:
+    branches: [main, 'm0/native-importer']
+    paths:
+      - 'clients/**'
+      - '.github/workflows/native-clients.yml'
+      - '.github/workflows/native-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-importer-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config libgtk-3-dev curl ffmpeg
+      - name: Build embedded codecs
+        run: bash clients/build-codecs.sh linux "$PWD/build/native-deps"
+      - name: Native build and tests
+        run: |
+          cmake -S clients/native -B build/native-linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DCODEC_PREFIX="$PWD/build/native-deps"
+          cmake --build build/native-linux -j2
+          python3 clients/test_native.py build/native-linux/import-test
+          ldd build/native-linux/ShuffleImport
+          if ldd build/native-linux/ShuffleImport | grep -Ei 'libavcodec|libavformat|libswresample|libavutil|libopus'; then exit 1; fi
+      - name: Package candidate and corresponding source
+        run: |
+          mkdir -p dist/linux/package dist/source
+          cp build/native-linux/ShuffleImport dist/linux/package/
+          cp clients/README.md LICENSE dist/linux/package/
+          cp -r build/native-deps/licenses dist/linux/package/
+          tar -czf dist/linux/ShuffleImport-linux-x64.tar.gz -C dist/linux/package .
+          rm -rf dist/linux/package
+          git archive --format=tar.gz HEAD clients LICENSE .github/workflows/native-clients.yml .github/workflows/native-release.yml > dist/source/ShuffleImport-app-source.tar.gz
+          git -C build/codec-sources-linux/ffmpeg archive --format=tar.gz HEAD > dist/source/ffmpeg-8.1.1-source.tar.gz
+          cp build/codec-sources-linux/opus.tar.gz dist/source/opus-1.5.2-source.tar.gz
+          cp -r build/native-deps/licenses dist/source/
+          cp clients/README.md dist/source/RELINK.md
+          printf 'sha=%s\nplatform=linux-x64\n' "$GITHUB_SHA" > dist/linux/manifest.txt
+          printf 'sha=%s\nplatform=source\n' "$GITHUB_SHA" > dist/source/manifest.txt
+          (cd dist/linux; sha256sum ShuffleImport-linux-x64.tar.gz manifest.txt > SHA256SUMS)
+          (cd dist/source; sha256sum *.tar.gz manifest.txt RELINK.md licenses/* > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-linux-x64
+          path: dist/linux
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-source
+          path: dist/source
+          if-no-files-found: error
+          retention-days: 30
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git curl make diffutils tar zip
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-python
+      - name: Build embedded codecs
+        shell: msys2 {0}
+        run: bash clients/build-codecs.sh windows "$PWD/build/native-deps"
+      - name: Native build and tests
+        shell: msys2 {0}
+        run: |
+          set -e
+          cmake -S clients/native -B build/native-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCODEC_PREFIX="$(cygpath -m "$PWD/build/native-deps")"
+          cmake --build build/native-win -j2
+          python clients/test_native.py build/native-win/import-test.exe
+          objdump -p build/native-win/ShuffleImport.exe | grep 'DLL Name'
+          if objdump -p build/native-win/ShuffleImport.exe | grep -Ei 'DLL Name:.*(avcodec|avformat|swresample|avutil|opus|libgcc|libstdc\+\+|winpthread)'; then exit 1; fi
+      - name: Package native Windows candidate
+        shell: msys2 {0}
+        run: |
+          set -e
+          mkdir -p dist/windows/package
+          cp build/native-win/ShuffleImport.exe dist/windows/package/
+          cp clients/README.md LICENSE dist/windows/package/
+          cp -r build/native-deps/licenses dist/windows/package/
+          (cd dist/windows/package; zip -qr ../ShuffleImport-windows-x64.zip .)
+          rm -rf dist/windows/package
+          printf 'sha=%s\nplatform=windows-x64\n' "$GITHUB_SHA" > dist/windows/manifest.txt
+          (cd dist/windows; sha256sum ShuffleImport-windows-x64.zip manifest.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-windows-x64
+          path: dist/windows
+          if-no-files-found: error
+          retention-days: 30
+  android:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android build tools
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential pkg-config curl
+      - name: Build embedded Android codecs
+        run: bash clients/build-codecs.sh android "$PWD/build/native-deps"
+      - name: Build and sign candidate
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p clients/android/app/src/main/assets/licenses dist/android
+          cp build/native-deps/licenses/* clients/android/app/src/main/assets/licenses/
+          cp LICENSE clients/android/app/src/main/assets/licenses/ShuffleImport-MIT.txt
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk="$PWD/dist/android/ShuffleImport-android-arm64.apk"
+          signed=0
+          if [[ -n "$KEYSTORE_B64" ]]; then
+            test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
+            gradle -p clients/android :app:assembleRelease -PcodecPrefix="$PWD/build/native-deps" --no-daemon
+            key="$RUNNER_TEMP/shuffle-import-signing.jks"
+            trap 'rm -f "$key"' EXIT
+            umask 077
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$key"
+            "$tools/zipalign" -f -p 4 clients/android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+            "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$apk" "$RUNNER_TEMP/aligned.apk"
+            signed=1
+          else
+            gradle -p clients/android :app:assembleDebug -PcodecPrefix="$PWD/build/native-deps" --no-daemon
+            cp clients/android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          fi
+          "$tools/apksigner" verify --verbose "$apk"
+          unzip -l "$apk" | grep 'lib/arm64-v8a/libshuffle_jni.so'
+          unzip -p "$apk" lib/arm64-v8a/libshuffle_jni.so > "$RUNNER_TEMP/libshuffle_jni.so"
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$RUNNER_TEMP/libshuffle_jni.so"
+          if "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$RUNNER_TEMP/libshuffle_jni.so" | grep -Ei 'NEEDED.*(avcodec|avformat|avutil|swresample|opus)'; then exit 1; fi
+          printf 'sha=%s\nplatform=android-arm64\nrelease_signed=%s\n' "$GITHUB_SHA" "$signed" > dist/android/manifest.txt
+          (cd dist/android; sha256sum ShuffleImport-android-arm64.apk manifest.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-android-arm64
+          path: dist/android
+          if-no-files-found: error
+          retention-days: 30
