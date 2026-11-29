@@ -40,7 +40,7 @@ jobs:
           cp -r build/native-deps/licenses dist/linux/package/
           tar -czf dist/linux/ShuffleImport-linux-x64.tar.gz -C dist/linux/package .
           rm -rf dist/linux/package
-          git archive --format=tar.gz HEAD clients LICENSE .github/workflows/native-clients.yml .github/workflows/native-release.yml > dist/source/ShuffleImport-app-source.tar.gz
+          git archive --format=tar.gz HEAD clients LICENSE include/shuffle/fx.h src/fx.c .github/workflows/native-clients.yml .github/workflows/native-release.yml > dist/source/ShuffleImport-app-source.tar.gz
           git -C build/codec-sources-linux/ffmpeg archive --format=tar.gz HEAD > dist/source/ffmpeg-8.1.1-source.tar.gz
           cp build/codec-sources-linux/opus.tar.gz dist/source/opus-1.5.2-source.tar.gz
           cp -r build/native-deps/licenses dist/source/

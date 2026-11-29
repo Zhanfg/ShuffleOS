@@ -163,7 +163,7 @@ extern "C" int shuffle_import(const char *source,const char *root,int rate,int a
         fs::path src=fs::u8path(source),base=fs::u8path(root);
         require(fs::is_regular_file(src)&&fs::is_directory(base),"select existing source and destination directory");
         auto music=base/"Music";fs::create_directories(music);
-        TempDir temp(music);fs::path selected=src;std::string decision="preserved";
+        TempDir temp(fs::temp_directory_path());fs::path selected=src;std::string decision="preserved";
         auto encoding_start=std::chrono::steady_clock::now();
         Audio audio;audio.open(pathstr(src));
         auto id=audio.dec->codec_id;
@@ -181,7 +181,7 @@ extern "C" int shuffle_import(const char *source,const char *root,int rate,int a
         require(name.size()<cap,"result path too long");
         // Copy into a staging file, then rename on the target volume. Do not overwrite.
         double encode_seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-encoding_start).count();
-        auto staged=temp.p/"ready";fs::copy_file(selected,staged);
+        auto staged=selected;
         TransferStats stats{};
         bool created=false;
         try {

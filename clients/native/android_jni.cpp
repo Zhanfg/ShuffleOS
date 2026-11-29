@@ -1,6 +1,8 @@
 #include <jni.h>
 #include <string>
 #include "importer.h"
+#include "preview.h"
+#include <vector>
 /* JNI modified UTF-8 is not filesystem UTF-8 for supplementary characters. */
 static std::string utf8(JNIEnv *env,jstring s){
     if(!s)return {};
@@ -18,4 +20,16 @@ extern "C" JNIEXPORT jstring JNICALL Java_org_shuffleos_importer_MainActivity_im
     // Android stages under an ASCII basename; return only ASCII extension or error status.
     if(rc)return env->NewStringUTF("ERROR: native import failed (unsupported file, collision or I/O)");
     return env->NewStringUTF(name);
+}
+
+extern "C" JNIEXPORT jshortArray JNICALL Java_org_shuffleos_importer_MainActivity_previewNative(JNIEnv *env,jclass,jstring path,jint preset){
+    try{
+        auto p=utf8(env,path);
+        std::vector<int16_t> pcm(48000*2*15);
+        size_t count=0;
+        if(shuffle_preview(p.c_str(),preset,pcm.data(),pcm.size(),&count))return nullptr;
+        jshortArray result=env->NewShortArray(static_cast<jsize>(count));
+        if(result)env->SetShortArrayRegion(result,0,static_cast<jsize>(count),pcm.data());
+        return result;
+    }catch(...){return nullptr;}
 }
