@@ -23,8 +23,10 @@ static int visit(void *ctx,const char *path,enum music_format format,const struc
     assert(!session_pause(&session,1)&&session_step(&session)==PLAYER_WAIT&&r->frames==0);
     assert(!session_pause(&session,0));
     assert(!session_volume(&session,16384));
+    assert(!session_effect(&session,FX_ELECTRONIC));
     assert(session_step(&session)==PLAYER_WAIT&&r->frames==0);
     assert(session_volume(&session,32768)!=0);
+    assert(session_effect(&session,FX_PURE)!=0);
     enum player_status st=PLAYER_PROGRESS;
     unsigned steps=0;
     while(st==PLAYER_PROGRESS||st==PLAYER_WAIT){assert(++steps<100000);st=session_step(&session);}

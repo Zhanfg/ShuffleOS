@@ -19,6 +19,8 @@ jobs:
           ./build/test_wav
           cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/player.c src/wav.c tests/test_player.c -o build/test_player
           ./build/test_player
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -Iinclude src/fx.c tests/test_fx.c -o build/test_fx
+          ./build/test_fx
       - name: Verify MP3 decoder against FFmpeg
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
@@ -50,6 +52,7 @@ jobs:
           arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -marm -mfloat-abi=soft -ffreestanding -fno-builtin -Os -Wall -Wextra -Werror -Iinclude -c src/wav.c -o build/wav.o
           arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -marm -mfloat-abi=soft -ffreestanding -fno-builtin -Os -Wall -Wextra -Werror -Iinclude -c src/player.c -o build/player.o
           arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -marm -mfloat-abi=soft -ffreestanding -fno-builtin -Os -Wall -Wextra -Werror -Iinclude -Ithird_party/minimp3 -c src/mp3.c -o build/mp3.o
+          arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -marm -mfloat-abi=soft -ffreestanding -fno-builtin -Os -Wall -Wextra -Werror -Iinclude -c src/fx.c -o build/fx.o
           arm-none-eabi-readelf -h build/audio_probe.o build/wav.o
           arm-none-eabi-size build/*.o
       - uses: actions/upload-artifact@v4
