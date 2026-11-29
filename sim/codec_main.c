@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
+#include <errno.h>
 static unsigned semihost(unsigned op,const void *arg){
     register unsigned r0 __asm__("r0")=op;
     register const void *r1 __asm__("r1")=arg;
@@ -60,6 +61,7 @@ static int visit(void *ctx,const char *path,enum music_format format,const struc
 }
 /* Decoder paths use caller-owned arena and stack. Refuse hidden heap use. */
 static volatile unsigned heap_calls;
+void *_sbrk(ptrdiff_t increment){(void)increment;++heap_calls;errno=ENOMEM;return (void *)-1;}
 void *malloc(size_t n){(void)n;++heap_calls;return 0;}
 void *calloc(size_t n,size_t s){(void)n;(void)s;++heap_calls;return 0;}
 void *realloc(void *p,size_t n){(void)p;(void)n;++heap_calls;return 0;}
