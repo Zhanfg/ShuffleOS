@@ -86,7 +86,7 @@ jobs:
           set -o pipefail
           for name in c-sim rust-sim rust-full-sim; do
             echo "Running $name"
-            timeout 30s qemu-system-arm -M virt -cpu cortex-a15 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -kernel "build/$name.elf" 2>&1 | tee "build/$name.log" || { timeout 3s qemu-system-arm -M virt -cpu cortex-a15 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -d in_asm -D build/trace.log -kernel "build/$name.elf" || true; tail -100 build/trace.log; exit 1; }
+            timeout 30s qemu-system-arm -M virt -cpu cortex-a15 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -kernel "build/$name.elf" 2>&1 | tee "build/$name.log" || { timeout 3s qemu-system-arm -M virt -cpu cortex-a15 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -d in_asm,int -D build/trace.log -kernel "build/$name.elf" || true; grep -B 20 -A 10 -m 1 -Ei 'undefined instruction|data abort|prefetch abort' build/trace.log || true; head -250 build/trace.log; arm-none-eabi-objdump -d --disassemble=shuffle_rs_lyrics "build/$name.elf"; exit 1; }
             grep -Fx SHUFFLE_SIM_PASS "build/$name.log"
           done
       - uses: actions/upload-artifact@v4

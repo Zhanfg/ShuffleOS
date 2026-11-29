@@ -25,6 +25,17 @@ int memcmp(const void *a,const void *b,size_t n){
     for(size_t i=0;i<n;++i)if(p[i]!=q[i])return (int)p[i]-(int)q[i];
     return 0;
 }
+/* Explicit ARM EABI memory entry points for this no-libc simulator.
+ * The soft-float CPU must not depend on a prebuilt vectorized routine. */
+void __aeabi_memclr(void *p,size_t n){(void)memset(p,0,n);}
+void __aeabi_memclr4(void *p,size_t n){(void)memset(p,0,n);}
+void __aeabi_memclr8(void *p,size_t n){(void)memset(p,0,n);}
+void __aeabi_memset(void *p,size_t n,int v){(void)memset(p,v,n);}
+void __aeabi_memset4(void *p,size_t n,int v){(void)memset(p,v,n);}
+void __aeabi_memset8(void *p,size_t n,int v){(void)memset(p,v,n);}
+void __aeabi_memcpy(void *d,const void *s,size_t n){(void)memcpy(d,s,n);}
+void __aeabi_memcpy4(void *d,const void *s,size_t n){(void)memcpy(d,s,n);}
+void __aeabi_memcpy8(void *d,const void *s,size_t n){(void)memcpy(d,s,n);}
 static int lyric(void *ctx,uint32_t ms,const char *p,size_t n){
     unsigned *v=ctx;if(ms!=1230||n!=2||p[0]!='h'||p[1]!='i')return -1;
     ++*v;return 0;
