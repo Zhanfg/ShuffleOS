@@ -278,7 +278,7 @@ public final class MainActivity extends AppCompatActivity {
             String name=original;
             if(result.endsWith(".opus")&&!ext.equalsIgnoreCase(".opus"))name=(dot>=0?original.substring(0,dot):original)+".opus";
             if(child(music,name)!=null)throw new IOException(getString(R.string.error_exists,name));
-            String mime=result.endsWith(".opus")?"audio/ogg":"application/octet-stream";
+            String mime="application/octet-stream"; // Keep the requested extension; verify provider name.
             Uri output=DocumentsContract.createDocument(getContentResolver(),music,mime,name);
             if(output==null)throw new IOException(getString(R.string.error_create));
             try{

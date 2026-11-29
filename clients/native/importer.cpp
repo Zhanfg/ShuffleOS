@@ -163,7 +163,12 @@ extern "C" int shuffle_import(const char *source,const char *root,int rate,int a
         fs::path src=fs::u8path(source),base=fs::u8path(root);
         require(fs::is_regular_file(src)&&fs::is_directory(base),"select existing source and destination directory");
         auto music=base/"Music";fs::create_directories(music);
-        TempDir temp(fs::temp_directory_path());fs::path selected=src;std::string decision="preserved";
+        #ifdef __ANDROID__
+        // The JNI caller supplies an app-private staging root, never the USB volume.
+        TempDir temp(base);
+#else
+        TempDir temp(fs::temp_directory_path());
+#endiffs::path selected=src;std::string decision="preserved";
         auto encoding_start=std::chrono::steady_clock::now();
         Audio audio;audio.open(pathstr(src));
         auto id=audio.dec->codec_id;
