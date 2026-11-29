@@ -37,6 +37,14 @@ jobs:
         with:
           name: virtual-player-linux-x64
           path: firmware/target/release/examples/virtual_player
+      - name: Native FAT32 root creation and independent filesystem check
+        run: |
+          truncate -s 64M build/write.img
+          mkfs.fat -F 32 -s 1 build/write.img
+          SHUFFLE_WRITE_DISK="$PWD/build/write.img" cargo +1.85.1 test --manifest-path firmware/Cargo.toml --locked --test fat_write -- --nocapture
+          fsck.fat -n build/write.img
+          mcopy -i build/write.img ::SHUFCONF.DAT build/write-readback.dat
+          python3 -c 'from pathlib import Path; assert Path("build/write-readback.dat").read_bytes()==bytes((i*17)&255 for i in range(7000))'
       - name: Mixed C/Rust core with original fixtures
         run: |
           mkdir -p build
