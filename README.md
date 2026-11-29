@@ -20,3 +20,5 @@ Portable PCM16 WAV stream reader and MSE observations: [docs/MSE_AND_AUDIO.md](d
 PCM playback pipeline and ARM QEMU verification: [docs/PLAYBACK.md](docs/PLAYBACK.md).
 
 MP3 streaming decoder and generic PCM interface: [docs/MP3.md](docs/MP3.md).
+
+FLAC decoder and read-only FAT32 prototype: [docs/STORAGE_FLAC.md](docs/STORAGE_FLAC.md).
