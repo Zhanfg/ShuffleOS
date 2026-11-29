@@ -42,7 +42,7 @@ jobs:
             opts=(--host=arm-linux-gnueabi CFLAGS="-O2 -mcpu=cortex-a5 -mfloat-abi=soft")
           fi
           (cd build/ogg; autoreconf -fi; ./configure "${opts[@]}" --prefix="$prefix" --disable-shared; make -j2; make install)
-          (cd build/tremor; autoreconf -fi; PKG_CONFIG_PATH="$prefix/lib/pkgconfig" OGG_CFLAGS="-I$prefix/include" OGG_LIBS="-L$prefix/lib -logg" ./configure "${opts[@]}" --prefix="$prefix" --disable-shared; make -j2; make install)
+          (cd build/tremor; autoreconf -fi -I "$prefix/share/aclocal"; PKG_CONFIG_PATH="$prefix/lib/pkgconfig" OGG_CFLAGS="-I$prefix/include" OGG_LIBS="-L$prefix/lib -logg" ./configure "${opts[@]}" --prefix="$prefix" --disable-shared; make -j2; make install)
       - name: Execute decoder and compare PCM
         run: |
           prefix="$PWD/build/deps"
