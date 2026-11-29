@@ -15,6 +15,7 @@ int fx_process(struct shuffle_fx *s,const int16_t *in,int16_t *out,size_t frames
     return r;
 }
 int fat32_mount(struct fat32 *f,fat_read_sector read,void *ctx,uint32_t base,uint32_t count){return shuffle_rs_fat_mount(f,read,ctx,base,count);}
+int fat_mount_native(struct fat32 *f,fat_read_native read,void *ctx,uint32_t base,uint32_t count,uint16_t bps){return shuffle_rs_fat_mount_native(f,read,ctx,base,count,bps);}
 int fat32_find(struct fat32 *f,const char name[11],struct fat_file *out){return shuffle_rs_fat_find(f,name,out);}
 int fat32_read(void *ctx,uint32_t offset,uint8_t *out,size_t n){return shuffle_rs_fat_read(ctx,offset,out,n);}
 int fat32_walk(struct fat32 *f,fat_visit visit,void *ctx){return shuffle_rs_fat_walk(f,visit,ctx);}

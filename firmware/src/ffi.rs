@@ -56,28 +56,48 @@ pub unsafe extern "C" fn shuffle_rs_fx_process(s:*mut fx::Fx,p:*mut i16,n:usize,
 
 use crate::fat::{Volume,Sectors,File};
 type Sector=unsafe extern "C" fn(*mut c_void,u32,*mut u8)->i32;
+type NativeSector=unsafe extern "C" fn(*mut c_void,u32,*mut u8,usize)->i32;
 #[repr(C)]
-pub struct CFat{read:Option<Sector>,ctx:*mut c_void,base:u32,total:u32,fat:u32,data:u32,clusters:u32,root:u32,spc:u8}
+pub struct CFat{read:Option<Sector>,ctx:*mut c_void,base:u32,total:u32,fat:u32,data:u32,clusters:u32,root:u32,spc:u8,native_read:Option<NativeSector>,bps:u16,kind:u8,root_sectors:u32}
 #[repr(C)]
 pub struct CFile{fs:*mut CFat,first:u32,size:u32}
-struct Dev(Sector,*mut c_void);
+struct Dev{legacy:Option<Sector>,native:Option<NativeSector>,ctx:*mut c_void,bps:u16}
 impl Sectors for Dev{
-    fn read(&mut self,lba:u32,out:&mut[u8;512])->Result<(),Error>{
-        if unsafe{(self.0)(self.1,lba,out.as_mut_ptr())}==0{Ok(())}else{Err(Error::Io)}
+    fn sector_size(&self)->usize{usize::from(self.bps)}
+    fn read_sector(&mut self,lba:u32,out:&mut[u8])->Result<(),Error>{
+        if out.len()!=self.sector_size(){return Err(Error::Bounds)}
+        let rc=if let Some(f)=self.native{unsafe{f(self.ctx,lba,out.as_mut_ptr(),out.len())}}
+        else if self.bps==512{let f=self.legacy.ok_or(Error::Invalid)?;unsafe{f(self.ctx,lba,out.as_mut_ptr())}}
+        else{return Err(Error::Unsupported)};
+        if rc==0{Ok(())}else{Err(Error::Io)}
     }
 }
 impl CFat{
     fn parts(&self)->Option<(Volume,Dev)>{
-        Some((Volume{base:self.base,total:self.total,fat:self.fat,data:self.data,clusters:self.clusters,root:self.root,spc:self.spc,bps:512,kind:crate::fat::Kind::Fat32,root_sectors:0},Dev(self.read?,self.ctx)))
+        let kind=match self.kind{16=>crate::fat::Kind::Fat16,32=>crate::fat::Kind::Fat32,_=>return None};
+        if !matches!(self.bps,512|4096)||self.native_read.is_none()&&(self.bps!=512||self.read.is_none()){return None}
+        Some((Volume{base:self.base,total:self.total,fat:self.fat,data:self.data,clusters:self.clusters,root:self.root,spc:self.spc,bps:self.bps,kind,root_sectors:self.root_sectors},Dev{legacy:self.read,native:self.native_read,ctx:self.ctx,bps:self.bps}))
+    }
+    fn new(v:Volume,d:Dev)->Self{
+        Self{read:d.legacy,ctx:d.ctx,base:v.base,total:v.total,fat:v.fat,data:v.data,clusters:v.clusters,root:v.root,spc:v.spc,native_read:d.native,bps:v.bps,kind:match v.kind{crate::fat::Kind::Fat16=>16,crate::fat::Kind::Fat32=>32},root_sectors:v.root_sectors}
     }
 }
 #[no_mangle]
 pub extern "C" fn shuffle_rs_fat_size()->usize{core::mem::size_of::<CFat>()}
 #[no_mangle]
 pub unsafe extern "C" fn shuffle_rs_fat_mount(out:*mut CFat,read:Option<Sector>,ctx:*mut c_void,base:u32,count:u32)->i32{
-    let Some(r)=read else{return -1};if out.is_null(){return -1}
-    match Volume::mount(&mut Dev(r,ctx),base,count){
-        Ok(v) if v.kind()==crate::fat::Kind::Fat32=>{unsafe{out.write(CFat{read,ctx,base:v.base,total:v.total,fat:v.fat,data:v.data,clusters:v.clusters,root:v.root,spc:v.spc})};0},_=>-1
+    if read.is_none()||out.is_null(){return -1}
+    let mut d=Dev{legacy:read,native:None,ctx,bps:512};
+    match Volume::mount(&mut d,base,count){
+        Ok(v) if v.kind()==crate::fat::Kind::Fat32=>{unsafe{out.write(CFat::new(v,d))};0},_=>-1
+    }
+}
+#[no_mangle]
+pub unsafe extern "C" fn shuffle_rs_fat_mount_native(out:*mut CFat,read:Option<NativeSector>,ctx:*mut c_void,base:u32,count:u32,bps:u16)->i32{
+    if read.is_none()||out.is_null()||!matches!(bps,512|4096){return -1}
+    let mut d=Dev{legacy:None,native:read,ctx,bps};
+    match Volume::mount(&mut d,base,count){
+        Ok(v)=>{unsafe{out.write(CFat::new(v,d))};0},Err(_)=>-1
     }
 }
 #[no_mangle]

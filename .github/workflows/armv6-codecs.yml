@@ -1,0 +1,73 @@
+name: Five codecs on ARMv6 native 4K media
+on:
+  push:
+    paths: ['sim/codec_*','firmware/**','src/**','include/**','third_party/**','.github/workflows/armv6-codecs.yml']
+  pull_request:
+    paths: ['sim/codec_*','firmware/**','src/**','include/**','third_party/**','.github/workflows/armv6-codecs.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  armv6-codecs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly-2026-10-01 --profile minimal --component rust-src
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libnewlib-dev qemu-system-arm ffmpeg dosfstools mtools
+      - name: Build pinned Opus for bare-metal ARM
+        run: |
+          mkdir -p build
+          curl -fsSL --retry 3 https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz -o build/opus.tar.gz
+          echo '65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1  build/opus.tar.gz' | sha256sum -c -
+          tar -xf build/opus.tar.gz -C build
+          cd build/opus-1.5.2
+          CC=arm-none-eabi-gcc CFLAGS="-Os -march=armv6 -marm -mfloat-abi=soft -mno-unaligned-access -ffunction-sections -fdata-sections" LDFLAGS="--specs=nosys.specs" ./configure --host=arm-none-eabi --enable-fixed-point --disable-shared --disable-extra-programs --disable-doc --disable-rtcd --disable-intrinsics
+          make -j2
+      - name: Cross-link five codecs and migrated Rust core
+        run: |
+          RUSTFLAGS="-C target-cpu=arm1176jzf-s -C target-feature=-vfp2,+strict-align" cargo +nightly-2026-10-01 rustc -Z build-std=core,compiler_builtins -Z build-std-features=compiler-builtins-mem --manifest-path firmware/Cargo.toml --target armv6-none-eabi --release --features ffi --crate-type staticlib
+          lib=firmware/target/armv6-none-eabi/release/libshuffle_core.a
+          sed 's/0x40010000/0x00010000/' sim/codec_virt.ld > build/codec-armv6.ld
+          common=(-march=armv6 -marm -mfloat-abi=soft -std=gnu11 -Os -ffreestanding -fno-builtin -fno-stack-protector -mno-unaligned-access -fno-merge-constants -ffunction-sections -fdata-sections -nostartfiles --specs=nosys.specs -Iinclude -Ithird_party/minimp3 -Ithird_party/dr_flac -Ibuild/opus-1.5.2/include -T build/codec-armv6.ld -Wl,--gc-sections)
+          arm-none-eabi-gcc "${common[@]}" -DSHUFFLE_RUST_CORE -DSHUFFLE_NATIVE_MEDIA sim/armv6_start.S sim/codec_main.c src/rust_bridge.c src/session.c src/player.c src/library.c src/wav.c src/aiff.c src/mp3.c src/flac.c src/opus_stream.c "$lib" build/opus-1.5.2/.libs/libopus.a -lm -o build/codec-sim.elf
+          arm-none-eabi-readelf -A build/codec-sim.elf | tee build/codec-attributes.txt
+          arm-none-eabi-size build/codec-sim.elf | tee build/codec-size.txt
+      - name: Generate real FAT16 4K multi-codec fixture
+        run: |
+          truncate -s 2018496512 build/codec.img
+          mkfs.fat -F 16 -S 4096 -s 8 build/codec.img
+          mmd -i build/codec.img ::Music
+          ffmpeg -v error -y -f lavfi -i 'sine=frequency=997:sample_rate=44100:duration=1' -ac 2 -c:a pcm_s16le build/tone.wav
+          for spec in aiff:pcm_s16be mp3:libmp3lame flac:flac opus:libopus m4a:aac; do
+            ext=${spec%:*}; codec=${spec#*:}
+            extra=()
+            if [ "$ext" = mp3 ]; then extra=(-write_xing 0 -b:a 128k); fi
+            ffmpeg -v error -y -i build/tone.wav -c:a "$codec" "${extra[@]}" "build/tone.$ext"
+          done
+          for ext in wav aiff mp3 flac opus m4a; do
+            mcopy -i build/codec.img "build/tone.$ext" "::Music/Tone.$ext"
+            ffmpeg -v error -y -i "build/tone.$ext" -f s16le "build/ref-$ext.pcm"
+          done
+      - name: Execute on ARM1176 QEMU without Linux
+        run: |
+          set -o pipefail
+          QEMU_AUDIO_DRV=none timeout 90s qemu-system-arm -M versatilepb -cpu arm1176 -m 128M -nic none -nographic -semihosting-config enable=on,target=native -device loader,file=build/codec-sim.elf,cpu-num=0 2>&1 | tee build/codec-sim.log
+          grep -Fx NATIVE_FAT16_4096_PASS build/codec-sim.log
+          grep -Fx BARE_CODECS_PASS build/codec-sim.log
+      - name: Compare actual PCM to FFmpeg
+        run: |
+          for ext in wav aiff flac; do cmp "build/ref-$ext.pcm" "build/bare-$ext.pcm"; done
+          for ext in mp3 opus; do
+            test "$(wc -c < "build/ref-$ext.pcm")" = "$(wc -c < "build/bare-$ext.pcm")"
+            rate=44100; if [ "$ext" = opus ]; then rate=48000; fi
+            python3 tests/compare_pcm.py "build/bare-$ext.pcm" "build/ref-$ext.pcm" "$rate" 2
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: five-codec-armv6-4k-NOT-FLASHABLE
+          path: |
+            build/codec-sim.elf
+            build/codec-size.txt
+            build/codec-attributes.txt
+            build/codec-sim.log
