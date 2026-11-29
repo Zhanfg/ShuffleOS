@@ -15,7 +15,7 @@ int fat32_mount(struct fat32 *f,fat_read_sector read,void *ctx,uint32_t base,uin
     if(clusters<65525||clusters>0x0ffffff5u||(uint64_t)sz*128<clusters+2u)return -1;
     uint16_t flags=u16(b+40);uint32_t active=(flags&128)?flags&15:0;
     if(active>=nfat)return -1;
-    struct fat32 tmp={read,ctx,base,total,reserved+active*sz,(uint32_t)data,clusters,root,(uint8_t)spc};
+    struct fat32 tmp={read,ctx,base,total,reserved+active*sz,(uint32_t)data,clusters,root,(uint8_t)spc,0,512,32,0};
     if(!valid(&tmp,root))return -1;
     *f=tmp;return 0;
 }

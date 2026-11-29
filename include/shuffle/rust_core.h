@@ -15,6 +15,7 @@ int shuffle_rs_fx_init(struct shuffle_fx *,uint32_t);
 int shuffle_rs_fx_process(struct shuffle_fx *,int16_t *,size_t,uint16_t,uint32_t);
 size_t shuffle_rs_fat_size(void);
 int shuffle_rs_fat_mount(struct fat32 *,fat_read_sector,void *,uint32_t,uint32_t);
+int shuffle_rs_fat_mount_native(struct fat32 *,fat_read_native,void *,uint32_t,uint32_t,uint16_t);
 int shuffle_rs_fat_find(struct fat32 *,const char *,struct fat_file *);
 int shuffle_rs_fat_read(void *,uint32_t,uint8_t *,size_t);
 int shuffle_rs_fat_walk(struct fat32 *,fat_visit,void *);

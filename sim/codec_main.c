@@ -18,12 +18,22 @@ static int write_file(unsigned h,const void *p,size_t n){
     unsigned args[3]={h,(unsigned)(uintptr_t)p,(unsigned)n};return semihost(5,args)!=0;
 }
 static unsigned disk;
+#ifdef SHUFFLE_NATIVE_MEDIA
+static int sector_native(void *ctx,uint32_t at,uint8_t *b,size_t bytes){
+    (void)ctx;
+    if(bytes!=4096||at>UINT32_MAX/4096u)return -1;
+    unsigned seek[2]={disk,at*4096u};if(semihost(10,seek))return -1;
+    unsigned read_args[3]={disk,(unsigned)(uintptr_t)b,(unsigned)bytes};
+    return semihost(6,read_args)!=0?-1:0;
+}
+#else
 static int sector(void *ctx,uint32_t at,uint8_t *b){
     (void)ctx;
     unsigned seek[2]={disk,at*512u};if(semihost(10,seek))return -1;
     unsigned read_args[3]={disk,(unsigned)(uintptr_t)b,512};
     return semihost(6,read_args)!=0?-1:0;
 }
+#endif
 static struct media_session session;
 static _Alignas(max_align_t) unsigned char arena[262144];
 struct result {unsigned handle,played,unsupported,blocked;size_t frames;uint32_t rate;uint16_t channels;};
@@ -84,7 +94,12 @@ void sim_main(void){
     unsigned bytes=semihost(12,&disk);
     if(bytes==UINT32_MAX||bytes%512)exit_sim(2);
     struct fat32 fs;
+#ifdef SHUFFLE_NATIVE_MEDIA
+    if(bytes%4096||fat_mount_native(&fs,sector_native,0,0,bytes/4096,4096)||fs.kind!=16||fs.bps!=4096)exit_sim(3);
+    semihost(4,"NATIVE_FAT16_4096_PASS\n");
+#else
     if(fat32_mount(&fs,sector,0,0,bytes/512))exit_sim(3);
+#endif
     struct result r={0};uint32_t count=0;
     if(session_init(&session,arena,sizeof arena,sink,&r))exit_sim(4);
     if(music_scan(&fs,visit,&r,&count)||count!=6||r.played!=5||r.unsupported!=1||heap_calls||close_file(disk))exit_sim(5);
