@@ -19,6 +19,22 @@ jobs:
           ./build/test_wav
           cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/player.c src/wav.c tests/test_player.c -o build/test_player
           ./build/test_player
+      - name: Verify MP3 decoder against FFmpeg
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+          cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude -Ithird_party/minimp3 src/player.c src/wav.c src/mp3.c tests/test_mp3.c -o build/test_mp3
+          for spec in 44100:2 22050:1 48000:2; do
+            rate=${spec%:*}; channels=${spec#*:}
+            ffmpeg -v error -y -f lavfi -i "sine=frequency=997:sample_rate=$rate:duration=1" -ac "$channels" -c:a libmp3lame -b:a 96k -metadata title=synthetic build/tone.mp3
+            ffmpeg -v error -y -i build/tone.mp3 -f s16le build/reference.pcm
+            ./build/test_mp3 build/tone.mp3 build/decoded.pcm "$rate" "$channels"
+            python3 tests/compare_pcm.py build/decoded.pcm build/reference.pcm "$rate" "$channels"
+            ffmpeg -v error -y -f lavfi -i "sine=frequency=997:sample_rate=$rate:duration=1" -ac "$channels" -c:a libmp3lame -b:a 96k -write_xing 0 build/raw.mp3
+            ffmpeg -v error -y -i build/raw.mp3 -f s16le build/raw-reference.pcm
+            ./build/test_mp3 build/raw.mp3 build/raw-decoded.pcm "$rate" "$channels"
+            test "$(wc -c < build/raw-decoded.pcm)" = "$(wc -c < build/raw-reference.pcm)"
+            python3 tests/compare_pcm.py build/raw-decoded.pcm build/raw-reference.pcm "$rate" "$channels"
+          done
       - name: Test read-only research tools
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
   arm-compile:
@@ -26,15 +42,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install cross compiler
-        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi --no-install-recommends
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-dev --no-install-recommends
       - name: Compile only (not a firmware image)
         run: |
           mkdir -p build
           arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -marm -mfloat-abi=soft -ffreestanding -fno-builtin -Os -Wall -Wextra -Werror -Iinclude -c src/audio_probe.c -o build/audio_probe.o
           arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -marm -mfloat-abi=soft -ffreestanding -fno-builtin -Os -Wall -Wextra -Werror -Iinclude -c src/wav.c -o build/wav.o
           arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -marm -mfloat-abi=soft -ffreestanding -fno-builtin -Os -Wall -Wextra -Werror -Iinclude -c src/player.c -o build/player.o
+          arm-none-eabi-gcc -std=c11 -mcpu=cortex-a5 -marm -mfloat-abi=soft -ffreestanding -fno-builtin -Os -Wall -Wextra -Werror -Iinclude -Ithird_party/minimp3 -c src/mp3.c -o build/mp3.o
           arm-none-eabi-readelf -h build/audio_probe.o build/wav.o
-          arm-none-eabi-size build/audio_probe.o
+          arm-none-eabi-size build/*.o
       - uses: actions/upload-artifact@v4
         with:
           name: M0-arm-object-NOT-FLASHABLE
