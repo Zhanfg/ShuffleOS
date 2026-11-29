@@ -1,0 +1,62 @@
+name: Fixed-point Ogg Opus execution
+on:
+  push:
+    paths:
+      - src/opus_stream.c
+      - include/shuffle/opus_stream.h
+      - tests/test_opus.c
+      - tests/compare_pcm.py
+      - .github/workflows/opus.yml
+  pull_request:
+    paths:
+      - src/opus_stream.c
+      - include/shuffle/opus_stream.h
+      - tests/test_opus.c
+      - tests/compare_pcm.py
+      - .github/workflows/opus.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  opus:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [host, arm]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg gcc-arm-linux-gnueabi libc6-dev-armel-cross qemu-user
+      - name: Build pinned fixed-point libopus
+        run: |
+          mkdir -p build
+          curl -fsSL https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz -o build/opus.tar.gz
+          echo '65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1  build/opus.tar.gz' | sha256sum -c -
+          tar -xf build/opus.tar.gz -C build
+          cd build/opus-1.5.2
+          if [ "${{ matrix.target }}" = arm ]; then
+            ./configure --host=arm-linux-gnueabi CFLAGS="-O2 -mcpu=cortex-a5 -mfloat-abi=soft" --enable-fixed-point --disable-shared --disable-extra-programs --disable-doc --disable-rtcd --disable-intrinsics
+          else
+            ./configure --enable-fixed-point --disable-shared --disable-extra-programs --disable-doc --disable-rtcd --disable-intrinsics
+          fi
+          make -j2
+      - name: Decode Ogg Opus on target
+        run: |
+          inc=build/opus-1.5.2/include
+          lib=build/opus-1.5.2/.libs/libopus.a
+          if [ "${{ matrix.target }}" = arm ]; then
+            arm-linux-gnueabi-gcc -static -mcpu=cortex-a5 -mfloat-abi=soft -O2 -Wall -Wextra -Werror -Iinclude -I"$inc" src/opus_stream.c src/player.c src/wav.c tests/test_opus.c "$lib" -lm -o build/test_opus
+            runner=(qemu-arm -cpu cortex-a15)
+          else
+            cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Iinclude -I"$inc" src/opus_stream.c src/player.c src/wav.c tests/test_opus.c "$lib" -lm -o build/test_opus
+            runner=()
+          fi
+          for channels in 1 2; do
+            ffmpeg -v error -y -f lavfi -i "sine=frequency=997:sample_rate=48000:duration=2" -ac "$channels" -c:a libopus -b:a 64k build/tone.opus
+            ffmpeg -v error -y -i build/tone.opus -f s16le build/reference.pcm
+            "${runner[@]}" ./build/test_opus build/tone.opus build/decoded.pcm 48000 "$channels"
+            test "$(wc -c < build/decoded.pcm)" = "$(wc -c < build/reference.pcm)"
+            python3 tests/compare_pcm.py build/decoded.pcm build/reference.pcm 48000 "$channels"
+            python3 -c 'from pathlib import Path; p=Path("build/tone.opus"); b=bytearray(p.read_bytes()); b[22]^=1; Path("build/bad.opus").write_bytes(b)'
+            "${runner[@]}" ./build/test_opus build/bad.opus reject
+          done
