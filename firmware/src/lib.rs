@@ -6,6 +6,7 @@ pub mod audio;
 pub mod lyrics;
 pub mod player;
 pub mod fat;
+pub mod fat_write;
 pub mod fx;
 pub mod hal;
 pub mod kernel;

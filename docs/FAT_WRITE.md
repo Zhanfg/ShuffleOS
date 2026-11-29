@@ -1,0 +1,3 @@
+# Native FAT32 writing (virtual-only validation)
+
+Restricted root 8.3 creation, no directory growth, deletion or replacement. Caller-owned cluster list bounds the operation. Contents and zeroed slack are written and flushed first, allocation metadata and mirrors next, and the directory entry last. Valid FSInfo hints are invalidated before allocation and restored after publication; a crash may leave orphan clusters or diverging FAT mirrors. This is not a journaled FAT implementation. System::create_root_file only runs with exclusive firmware ownership and fails closed after any write or rescan error. Never invoke on physical media until target storage and recovery validation. Tests use an ordinary scratch image and independent fsck.fat/mtools readback.
