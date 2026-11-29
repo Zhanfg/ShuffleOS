@@ -38,7 +38,7 @@ impl<D:BlockDevice,const N:usize> System<D,N>{
         let library_id=self.index.identity();let track_id=track.identity();
         let source=FatSource{disk:&mut self.disk,volume:self.volume.ok_or(Error::Invalid)?,file:track.file};
         let decoder=match track.format{Format::Wav=>PcmDecoder::Wave(Wave::open(source)?),Format::Aiff=>PcmDecoder::Aiff(Aiff::open(source)?),_=>return Err(Error::Unsupported)};
-        Ok(Session{decoder,state:State::new(),fx:Fx::new(preset)?,paused:false,frames:0,custom:None,library_id,track_id})
+        Ok(Session{decoder,state:State::new(),fx:Fx::new(preset)?,paused:false,frames:0,custom:None,library_id,track_id,pending_voice:None})
     }
     pub fn open_resume(&mut self,r:Resume,preset:u32)->Result<Session<'_,D>,Error>{
         if self.owner()!=Owner::Firmware||r.library_id!=self.index.identity(){return Err(Error::Invalid)}
@@ -62,7 +62,7 @@ impl<S:Source> PcmDecoder<S>{
 impl<S:Source> Decoder for PcmDecoder<S>{
     fn pull(&mut self,pcm:&mut[i16])->Result<Block,Error>{match self{Self::Wave(v)=>v.pull(pcm),Self::Aiff(v)=>v.pull(pcm)}}
 }
-pub struct Session<'a,D>{decoder:PcmDecoder<FatSource<'a,D>>,state:State,fx:Fx,paused:bool,frames:u64,custom:Option<Eq>,library_id:u64,track_id:u64}
+pub struct Session<'a,D>{decoder:PcmDecoder<FatSource<'a,D>>,state:State,fx:Fx,paused:bool,frames:u64,custom:Option<Eq>,library_id:u64,track_id:u64,pending_voice:Option<(usize,usize,usize,u32,u16)>}
 struct Processed<'a,'p,S>{sink:&'a mut S,fx:&'a mut Fx,custom:&'a mut Option<Eq>,frames:&'a mut u64,prompt:Option<&'a mut Prompt<'p>>}
 impl<S:Sink> Sink for Processed<'_,'_,S>{
     fn submit(&mut self,pcm:&[i16],block:Block)->Result<bool,Error>{
@@ -86,7 +86,7 @@ impl<D:BlockDevice> Session<'_,D>{
     pub fn pause(&mut self,value:bool){self.paused=value}
     pub fn frames(&self)->u64{self.frames}
     pub fn seek(&mut self,frame:u64)->Result<(),Error>{
-        self.decoder.seek(frame)?;self.state=State::new();self.fx.reset();
+        self.decoder.seek(frame)?;self.state=State::new();self.pending_voice=None;self.fx.reset();
         if let Some(eq)=self.custom.as_mut(){eq.reset();}
         self.frames=frame;Ok(())
     }
@@ -104,6 +104,12 @@ impl<D:BlockDevice> Session<'_,D>{
     }
     fn step_inner(&mut self,sink:&mut impl Sink,prompt:Option<&mut Prompt<'_>>)->Status{
         if self.paused{return Status::Wait}
-        self.state.step(&mut self.decoder,&mut Processed{sink,fx:&mut self.fx,custom:&mut self.custom,frames:&mut self.frames,prompt})
+        let key=prompt.as_ref().map(|p|(p.pcm.as_ptr() as usize,p.pcm.len(),p.at,p.rate,p.gain));
+        // A pending block must be retried with the same prompt and cursor.
+        // Reject a changed source without consuming PCM or poisoning the session.
+        if self.state.pending!=0&&key!=self.pending_voice{return Status::Error}
+        let status=self.state.step(&mut self.decoder,&mut Processed{sink,fx:&mut self.fx,custom:&mut self.custom,frames:&mut self.frames,prompt});
+        self.pending_voice=if status==Status::Wait&&self.state.pending!=0{key}else{None};
+        status
     }
 }
