@@ -57,6 +57,17 @@ jobs:
           python3 - <<'PY'
           import pathlib, re, subprocess
 
+          cmp = subprocess.run(["cmp", "-s", "build/ram_probe/ram_probe_call.bin",
+                                "build/ram_probe/ram_probe_boot.bin"])
+          assert cmp.returncode == 1, f"Expected distinct call and boot binaries (cmp exit {cmp.returncode})"
+
+          forbidden_instruction = re.compile(
+              r"^[ \t]*[0-9a-f]+:[ \t]+[0-9a-f]+[ \t]+"
+              r"(?:movw|movt|ldrex[bdh]?|strex[bdh]?|clrex|dmb)"
+              r"(?:eq|ne|cs|hs|cc|lo|mi|pl|vs|vc|hi|ls|ge|lt|gt|le|al)?(?=[\s.]|$)",
+              re.I | re.M,
+          )
+
           for variant in ("call", "boot"):
               bin_path = pathlib.Path(f"build/ram_probe/ram_probe_{variant}.bin")
               elf_path = pathlib.Path(f"build/ram_probe/ram_probe_{variant}.elf")
@@ -69,11 +80,39 @@ jobs:
               assert "22000000 T _start" in nm_out, f"_start not at 0x22000000 in {variant}:\n{nm_out}"
               assert "22000400 A __telemetry_addr" in nm_out, f"__telemetry_addr mismatch in {variant}"
 
+              attributes = subprocess.check_output(["arm-none-eabi-readelf", "-A", str(elf_path)], text=True)
+              assert re.search(r"^[ \t]*Tag_CPU_arch:[ \t]+v6[ \t]*$", attributes, re.M), (
+                  f"Expected Tag_CPU_arch v6 in {variant}:\n{attributes}"
+              )
+
               dis = dis_path.read_text()
               assert re.search(r"mrc\s+p?15,\s*0,\s*r\d+,\s*cr?0,\s*cr?0,\s*\{0\}", dis), (
                   f"Missing CP15 MIDR read in {variant}:\n{dis}"
               )
-              print(f"{variant}: size={size} bytes, _start=0x22000000, telemetry=0x22000400 OK")
+              match = forbidden_instruction.search(dis)
+              assert not match, f"Forbidden instruction in {variant}: {match.group().strip()}"
+              print(f"{variant}: ARMv6, size={size} bytes, _start=0x22000000, telemetry=0x22000400 OK")
+
+          sram_addresses = {"0x22000000", "0x22000400", "0x22001000"}
+          # Scalar operands used for labels, record fields, the mode mask, and layout.
+          scalar_literals = {"0", "1", "2", "4", "4k", "48", "0x10", "0x1f"}
+          numeric_literal = re.compile(r"\b(0x[0-9a-f]+|0b[01]+|\d+[km]?)[ul]*\b", re.I)
+          for src in sorted(pathlib.Path("bringup/s5l8443_ram_probe").rglob("*")):
+              suffix = src.suffix.lower()
+              if suffix not in {".c", ".h", ".s", ".ld"}:
+                  continue
+              code = re.sub(r"/\*.*?\*/|//[^\n]*", " ", src.read_text(), flags=re.S)
+              if suffix == ".s":
+                  code = re.sub(r"@[^\n]*", "", code)
+              # Exempt the two record tags only at their definitions.
+              code = re.sub(
+                  r"^#define[ \t]+(?:PROBE_MAGIC[ \t]+0x53484F53u|PROBE_BUILD_TAG[ \t]+0x38343433u)[ \t]*$",
+                  "", code, flags=re.M,
+              )
+              code = re.sub(r'\b(?:mcr|mrc)[ \t]+p15(?:[ \t]*,[ \t]*[^,\s";]+){5}', "", code)
+              literals = {value.lower() for value in numeric_literal.findall(code)}
+              unexpected = literals - sram_addresses - scalar_literals
+              assert not unexpected, f"Undocumented numeric constants in {src}: {', '.join(sorted(unexpected))}"
           PY
       - uses: actions/upload-artifact@v4
         with:
