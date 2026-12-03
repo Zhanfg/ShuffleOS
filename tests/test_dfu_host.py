@@ -85,6 +85,19 @@ class TelemetryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dfu_host.parse_telemetry(bytes(48))
 
+    def test_invalid_metadata_rejected(self):
+        # Recompute the XOR after each edit so only the metadata gate can reject.
+        for index, bad in ((1, 2), (2, 44), (3, 0x22000400), (9, 3), (10, 0x38343434)):
+            words = list(self.WORDS)
+            words[index] = bad
+            checksum = 0
+            for word in words[:-1]:
+                checksum ^= word
+            words[-1] = checksum
+            with self.subTest(field=index):
+                with self.assertRaises(ValueError):
+                    dfu_host.parse_telemetry(struct.pack("<12I", *words))
+
     def test_checksum_failure(self):
         data = bytearray(struct.pack("<12I", *self.WORDS))
         data[0x10] ^= 1
@@ -106,6 +119,12 @@ class TelemetryTests(unittest.TestCase):
                 self.assertEqual((midr.part_number, midr.variant, midr.revision),
                                  (part, variant, revision))
                 self.assertEqual((midr.core, midr.architecture), (core, architecture))
+
+    def test_midr_inconsistent_architecture_field(self):
+        # ARM1176 part number but architecture field 0x7 instead of the CPUID
+        # scheme (0xf): must stay unclassified rather than trust the part alone.
+        midr = dfu_host.decode_midr(0x4107b767)
+        self.assertEqual((midr.core, midr.architecture), ("unknown", "unknown"))
         self.assertEqual(dfu_host.decode_midr(0x420fb767).core, "unknown")
 
 

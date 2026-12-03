@@ -25,8 +25,10 @@ Use the returning ARMv6 probe to capture the CPU identification registers and a 
 4. Invoke the staged call entry once, with zero arguments, and capture the raw 32-bit `r0` in hex as the probe's MIDR. Read 48 bytes at `0x22000400` and save the raw record. Parse the capture locally and require a valid XOR checksum, call mode (`mode_flag = 1`), and a `midr` equal to `r0`.
 
    ```sh
-   python3 tools/dfu_host.py telemetry /path/to/shos.bin
+   python3 tools/dfu_host.py telemetry --expect-mode 1 --expect-r0 0x........ /path/to/shos.bin
    ```
+
+   The `--expect-mode` / `--expect-r0` flags make the parser itself enforce the call-mode and MIDR-matches-r0 requirements above; a plain parse without them accepts either probe variant and does not compare against `r0`.
 
 5. Record raw MIDR and decoded core and architecture together with CTR, SCTLR, CPSR, SP, and the raw record hash. Retain the BootROM sample and session log locally. Share sanitized metadata with USB serials and stock firmware bytes omitted. Treat an unrecognized MIDR as unresolved.
 6. End the volatile session using the approved recovery plan. Restore the host driver and services as required by the tested stock restore path. Record the unit's final mode and whether stock startup and USB enumeration were confirmed.

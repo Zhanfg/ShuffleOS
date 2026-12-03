@@ -125,12 +125,18 @@ class Midr:
 def decode_midr(midr: int) -> Midr:
     _validate_u32(midr, "MIDR")
     implementer = midr >> 24
+    architecture_field = (midr >> 16) & 0xf
     part_number = (midr >> 4) & 0xfff
-    core, architecture = {
-        (0x41, 0xb76): ("ARM1176", "ARMv6"),
-        (0x41, 0xc05): ("Cortex-A5", "ARMv7-A"),
-    }.get((implementer, part_number), ("unknown", "unknown"))
-    return Midr(implementer, (midr >> 20) & 0xf, (midr >> 16) & 0xf,
+    # Both known parts use the CPUID scheme (architecture field 0xf). A part
+    # number arriving with any other architecture field is inconsistent, so
+    # leave it unclassified instead of trusting the part number alone.
+    core, architecture = ("unknown", "unknown")
+    if architecture_field == 0xf:
+        core, architecture = {
+            (0x41, 0xb76): ("ARM1176", "ARMv6"),
+            (0x41, 0xc05): ("Cortex-A5", "ARMv7-A"),
+        }.get((implementer, part_number), ("unknown", "unknown"))
+    return Midr(implementer, (midr >> 20) & 0xf, architecture_field,
                 part_number, midr & 0xf, core, architecture)
 
 
@@ -196,6 +202,10 @@ def main():
 
     telemetry_parser = commands.add_parser("telemetry", help="parse a captured SHOS record")
     telemetry_parser.add_argument("record", type=pathlib.Path)
+    telemetry_parser.add_argument("--expect-mode", type=_integer,
+                                  help="fail unless the record's mode_flag equals this value")
+    telemetry_parser.add_argument("--expect-r0", type=_integer,
+                                  help="fail unless the record's MIDR equals the captured r0")
 
     args = parser.parse_args()
     try:
@@ -214,6 +224,12 @@ def main():
         else:
             with args.record.open("rb") as capture:
                 record = parse_telemetry(capture.read(SHOS_LAYOUT.size + 1))
+            if args.expect_mode is not None and record.mode_flag != args.expect_mode:
+                raise ValueError(f"expected mode_flag {args.expect_mode}, "
+                                 f"record has {record.mode_flag}")
+            if args.expect_r0 is not None and record.midr != args.expect_r0:
+                raise ValueError(f"expected MIDR 0x{args.expect_r0:08x}, "
+                                 f"record has 0x{record.midr:08x}")
             print(json.dumps({**asdict(record), "midr_info": asdict(record.midr_info)}, indent=2))
     except (NotImplementedError, OSError, ValueError) as exc:
         parser.exit(1, f"{parser.prog}: {exc}\n")
