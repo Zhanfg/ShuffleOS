@@ -1,14 +1,14 @@
 /*
  * Clean-room MIT bare-metal RAM telemetry probe for S5L8443 silicon verification.
  * Reads standard ARM CP15 identification/control registers without touching any
- * peripheral MMIO addresses and writes a checksummed struct to 0x22000400.
+ * peripheral MMIO addresses and writes a checksummed struct to the linker-defined
+ * telemetry slot.
  */
 #include <stdint.h>
 
 #define PROBE_MAGIC      0x53484F53u /* "SHOS" */
 #define PROBE_VERSION    1u
 #define PROBE_ENTRY_ADDR 0x22000000u
-#define PROBE_TELEM_ADDR 0x22000400u
 #define PROBE_BUILD_TAG  0x38343433u /* "8443" */
 
 #ifdef PROBE_MODE_BOOT
@@ -31,6 +31,10 @@ typedef struct {
     uint32_t build_tag;
     uint32_t xor_checksum;
 } probe_telemetry_t;
+
+_Static_assert(sizeof(probe_telemetry_t) == 48, "telemetry record must be 48 bytes");
+
+extern volatile probe_telemetry_t __telemetry_addr;
 
 static inline uint32_t read_midr(void) {
     uint32_t val;
@@ -68,13 +72,17 @@ static inline void armv6_dsb(void) {
 }
 
 uint32_t probe_main(void) {
-    volatile probe_telemetry_t *out =
-        (volatile probe_telemetry_t *)(uintptr_t)PROBE_TELEM_ADDR;
+    uint32_t cpsr = read_cpsr();
+    /* User mode cannot access CP15. A zero result in r0 means the gate
+     * tripped, since a real MIDR is never zero. */
+    if ((cpsr & 0x1fu) == 0x10u) {
+        return 0u;
+    }
 
+    volatile probe_telemetry_t *out = &__telemetry_addr;
     uint32_t midr = read_midr();
     uint32_t ctr = read_ctr();
     uint32_t sctlr = read_sctlr();
-    uint32_t cpsr = read_cpsr();
     uint32_t sp = read_sp();
 
     out->magic = PROBE_MAGIC;
