@@ -4,12 +4,11 @@ Independent firmware research for iPod shuffle 4G (A1373 / S5L8443).
 
 Goal: USB drag-and-drop music, no iTunes, native playback of MP3, AAC, ALAC, WAV, AIFF, FLAC, Ogg Vorbis and Opus, subject to hardware profiling.
 
-## Current milestone: M0
-- Portable audio container signature probe and host tests.
-- Compile the same freestanding core for a provisional ARMv7-A target.
-- No bootable image, no hardware drivers, no NAND writes. CPU target is provisional until verified.
-- Upstream research reference: https://github.com/NyanSatan/S5Late-8723 (no explicit license; not vendored).
-- All builds run on GitHub-hosted Actions. No self-hosted runner.
+## Current milestone (M1)
+
+- M0 is complete. Hardware identification, stock firmware inventory, portable core tests, and ARM compile checks are documented.
+- The M1 read-only device evidence and ARMv6 RAM probe are merged. GitHub Actions builds and statically checks both RAM-only probe variants. [Bring-up research](docs/S5L8443_BRINGUP_RESEARCH.md)
+- The first reversible device session is pending verification of the stock restore path on the session host and separate user confirmation for any Bootloader modification or forced DFU. The CPU target remains provisional until the probe reports the silicon MIDR. [M1 runbook](docs/M1_RUNBOOK.md)
 
 See [roadmap](docs/ROADMAP.md). Do not flash any CI artifact.
 
