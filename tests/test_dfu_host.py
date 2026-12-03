@@ -83,7 +83,7 @@ class TelemetryTests(unittest.TestCase):
     def test_all_zero_record_rejected(self):
         # An unwritten slot satisfies a bare XOR check; the magic gate must reject it.
         with self.assertRaises(ValueError):
-            parse_telemetry(bytes(48))
+            dfu_host.parse_telemetry(bytes(48))
 
     def test_checksum_failure(self):
         data = bytearray(struct.pack("<12I", *self.WORDS))
