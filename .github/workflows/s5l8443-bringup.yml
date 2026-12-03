@@ -1,0 +1,104 @@
+name: S5L8443 RAM probe & bring-up checks
+on:
+  push:
+    paths:
+      - 'bringup/**'
+      - 'tools/**'
+      - 'tests/**'
+      - 'docs/**'
+      - '.github/workflows/s5l8443-bringup.yml'
+  pull_request:
+    paths:
+      - 'bringup/**'
+      - 'tools/**'
+      - 'tests/**'
+      - 'docs/**'
+      - '.github/workflows/s5l8443-bringup.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-ram-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM bare-metal toolchain
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi
+      - name: Compile S5L8443 RAM-only telemetry probe (call and boot variants)
+        run: |
+          mkdir -p build/ram_probe
+          common=(
+            -march=armv6 -marm -mfloat-abi=soft
+            -std=c11 -Os -Wall -Wextra -Werror
+            -ffreestanding -fno-builtin -fno-stack-protector
+            -ffunction-sections -fdata-sections -nostdlib
+            -T bringup/s5l8443_ram_probe/ram_probe.ld
+            -Wl,--gc-sections
+          )
+          arm-none-eabi-gcc "${common[@]}" \
+            bringup/s5l8443_ram_probe/start.S \
+            bringup/s5l8443_ram_probe/probe.c \
+            -o build/ram_probe/ram_probe_call.elf
+          arm-none-eabi-objcopy -O binary build/ram_probe/ram_probe_call.elf build/ram_probe/ram_probe_call.bin
+
+          arm-none-eabi-gcc "${common[@]}" -DPROBE_MODE_BOOT \
+            bringup/s5l8443_ram_probe/start.S \
+            bringup/s5l8443_ram_probe/probe.c \
+            -o build/ram_probe/ram_probe_boot.elf
+          arm-none-eabi-objcopy -O binary build/ram_probe/ram_probe_boot.elf build/ram_probe/ram_probe_boot.bin
+
+          arm-none-eabi-nm -n build/ram_probe/ram_probe_call.elf | tee build/ram_probe/symbols_call.txt
+          arm-none-eabi-nm -n build/ram_probe/ram_probe_boot.elf | tee build/ram_probe/symbols_boot.txt
+          arm-none-eabi-objdump -d build/ram_probe/ram_probe_call.elf > build/ram_probe/ram_probe_call.disasm.txt
+          arm-none-eabi-objdump -d build/ram_probe/ram_probe_boot.elf > build/ram_probe/ram_probe_boot.disasm.txt
+          arm-none-eabi-size build/ram_probe/*.elf
+      - name: Verify entry address, compact footprint, and zero guessed MMIO constants
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess
+
+          for variant in ("call", "boot"):
+              bin_path = pathlib.Path(f"build/ram_probe/ram_probe_{variant}.bin")
+              elf_path = pathlib.Path(f"build/ram_probe/ram_probe_{variant}.elf")
+              dis_path = pathlib.Path(f"build/ram_probe/ram_probe_{variant}.disasm.txt")
+
+              size = bin_path.stat().st_size
+              assert 32 <= size <= 1024, f"{variant} unexpected binary size {size}"
+
+              nm_out = subprocess.check_output(["arm-none-eabi-nm", "-n", str(elf_path)], text=True)
+              assert "22000000 T _start" in nm_out, f"_start not at 0x22000000 in {variant}:\n{nm_out}"
+              assert "22000400 A __telemetry_addr" in nm_out, f"__telemetry_addr mismatch in {variant}"
+
+              dis = dis_path.read_text()
+              assert re.search(r"mrc\s+p?15,\s*0,\s*r\d+,\s*cr?0,\s*cr?0,\s*\{0\}", dis), (
+                  f"Missing CP15 MIDR read in {variant}:\n{dis}"
+              )
+              print(f"{variant}: size={size} bytes, _start=0x22000000, telemetry=0x22000400 OK")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: s5l8443-ram-probe-RAM-ONLY-DO-NOT-FLASH-NAND
+          path: |
+            build/ram_probe/ram_probe_call.bin
+            build/ram_probe/ram_probe_call.elf
+            build/ram_probe/ram_probe_call.disasm.txt
+            build/ram_probe/ram_probe_boot.bin
+            build/ram_probe/ram_probe_boot.elf
+            build/ram_probe/ram_probe_boot.disasm.txt
+            build/ram_probe/symbols_*.txt
+  python-tools-and-privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Python unit tests
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+      - name: Verify evidence privacy
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          for p in sorted(pathlib.Path("docs/evidence").glob("*.json")):
+              txt = p.read_text(encoding="utf-8")
+              for forbidden in ("FireWireGUID", "SerialNumber", "CC4GN", "000A27"):
+                  assert forbidden not in txt, f"Forbidden token {forbidden} in {p}"
+              print(f"Privacy OK: {p}")
+          PY

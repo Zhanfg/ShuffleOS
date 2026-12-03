@@ -1,0 +1,65 @@
+{
+  "file": "x12330000_Recovery.ipsw",
+  "sha1": "5f75b2acd9b8cc2456cb35b703d77be4be4ba28b",
+  "sha256": "a2ce56756f7040b66e3e7e9255a41b18f2712c22630b535439c5f226133d3620",
+  "size": 145481,
+  "members": [
+    {
+      "name": "Firmware/dfu/WTF.x1233.RELEASE.dfu",
+      "size": 146579
+    },
+    {
+      "name": "Restore.plist",
+      "size": 457
+    }
+  ],
+  "verified_against_public_catalog": true,
+  "details": {
+    "members": [
+      {
+        "name": "Firmware/dfu/WTF.x1233.RELEASE.dfu",
+        "sha256": "af0b898c5888360a7c0c17ceead862d7168217f0a41cccde8253743901991d9b",
+        "marker_offsets": {
+          "8443": [
+            0,
+            143799
+          ],
+          "2.0": [
+            4
+          ]
+        },
+        "img1_candidate": {
+          "magic": "8443",
+          "version": "2.0",
+          "format": 3,
+          "candidate_offset": 0,
+          "entry_field": 0,
+          "body_length_field": 142384,
+          "data_length_field": 145555,
+          "certificate_offset_field": 142512,
+          "certificate_length_field": 3043,
+          "body_length_within_remaining_file": true,
+          "verified_signature": false
+        }
+      },
+      {
+        "name": "Restore.plist",
+        "sha256": "83f48a1824f9d87c6dfe18549505eb8f58c7b0270818f6ac25d5cd80d63b42f3",
+        "marker_offsets": {}
+      }
+    ],
+    "Restore.plist_schema": {
+      "FirmwareDirectory": "str",
+      "ProductBuildVersion": "str",
+      "SupportedProductTypeIDs": {
+        "DFU": [
+          "int"
+        ]
+      }
+    },
+    "Restore.plist": {
+      "FirmwareDirectory": "Firmware",
+      "ProductBuildVersion": "1.0.3.128.2"
+    }
+  }
+}
