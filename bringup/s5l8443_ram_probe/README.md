@@ -17,7 +17,7 @@ Before writing any clocks, GPIO/LED, USB-OTG, DAC, or NAND drivers for `ShuffleO
    - Observable over USB immediately when invoked via a `pwnDFU` `call` primitive (no guessed USB or LED MMIO addresses required), and the full telemetry block can be read back from `0x22000400` (`48` bytes).
 2. **`ram_probe_boot.bin`** (standalone jump entry at `0x22000000`):
    - Sets `SP` to `0x22001000` at the top of the 4 KiB SRAM window. The telemetry record at `0x22000400` bounds usable stack depth to about 3 KiB.
-   - Zeroes `.bss`, populates the telemetry record, masks IRQ and FIQ, and parks in a low-power `WFI` loop (`mcr p15, 0, r1, c7, c0, 4`) for `dump` inspection.
+   - Zeroes `.bss`, populates the telemetry record, masks IRQ and FIQ, and parks in a low-power `WFI` loop (`mcr p15, 0, r1, c7, c0, 4`) for `dump` inspection. Masking and the `WFI` park apply to the privileged path; on the User-mode gate path (below) the variant spins instead.
    - If the loader left a watchdog running, the park loop cannot service it and the device may reset and re-enumerate. This limitation remains unverified on hardware.
 
 The probe checks CPSR before any CP15 access. If the entry is in User mode, `r0 == 0` signals that the privilege gate tripped, since a real `MIDR` is never zero. The call variant returns to the caller, and the boot variant spins without executing CP15 instructions. Neither variant writes telemetry on this path.
