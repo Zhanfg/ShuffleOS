@@ -8,7 +8,7 @@ Goal: USB drag-and-drop music, no iTunes, native playback of MP3, AAC, ALAC, WAV
 
 - M0 is complete. Hardware identification, stock firmware inventory, portable core tests, and ARM compile checks are documented.
 - The M1 read-only device evidence and ARMv6 RAM probe are merged. GitHub Actions builds and statically checks both RAM-only probe variants. [Bring-up research](docs/S5L8443_BRINGUP_RESEARCH.md)
-- The first reversible device session is pending verification of the stock restore path on the session host and separate user confirmation for any Bootloader modification or forced DFU. The CPU target remains provisional until the probe reports the silicon MIDR. [M1 runbook](docs/M1_RUNBOOK.md)
+- M1 is complete: the first reversible device session ran on 2026-12-05 — stock restore proven end-to-end on the session host, the CI-built probe executed from SRAM via the pwnDFU channel, and the silicon identified as **Cortex-A5 / ARMv7-A** (MIDR `0x410fc050`). The device was restored to stock 1.0.1 afterwards. [M1 runbook](docs/M1_RUNBOOK.md) · [Session evidence](docs/evidence/s5l8443_m1_session_2026-12-05.json)
 
 See [roadmap](docs/ROADMAP.md). Do not flash any CI artifact.
 
