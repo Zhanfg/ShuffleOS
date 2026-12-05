@@ -1,1 +1,50 @@
-{"bootrom_sample":{"base":"0x20000000","extent":"partial; full ROM extent not established","length":65536,"sha256":"5b70b3579c6fcd6817884a5a5ab14c2efb32ee0be9d5c3e4f6e8a10a7ce0a1ca"},"date":"2026-12-05","final_device_state":"Stock 1.0.1 restored end-to-end on the session host; normal boot and USB mass-storage enumeration confirmed; user files intact.","host_path":"Windows host, zero-iTunes path: dfu-util 0.11 for DFU upload, custom SCSI tool for WTF restore (osloader 0.3.1 WTF image, VENDOR_CDB_SEND 0xC0)","operational_findings":["Single-stage WTF on this unit: the WTF image hands off directly to SCSI mode; no second-stage WTF exists in the recovery package.","Bootloader writes to the device must be chunked at no more than 4096 bytes; a single 64 KiB write is silently truncated."],"probe_artifact":{"commit":"58ee5e72d8640b0f5a1cd1dc225e19a1f3ee1789","entry":"0x22000000","ram_probe_call_bin_sha256":"f4688b330f7b1c36b140318b06d7c97874cc40af68531378bc9b29c6671e061a","ram_probe_call_bin_size":268,"readback_match":true,"workflow_run":47222922870},"result":{"architecture":"ARMv7-A","core":"Cortex-A5","cpsr":"0x60000013","ctr":"0x80038003","midr":"0x410fc050","mode_flag":1,"r0_returned":"0x410fc050","sctlr":"0x00c51878","shos_record_sha256":"9f8fba56e82787f711a5f37bc02b3c34415770e0c2e153cd5896957c9a34b6d9","telemetry_cleared_before_call":true},"session":"M1 first reversible RAM execution","stock_package":{"bootloader_rb3_sha256":"6eef6f7019b9ee29eae2ae3cc1a2c5f5e3c46f1e5da2ea0a70cc1dcb6e7c6d47","firmware_mse_sha256":"0b8c6f33ff4f7c7ba6d2fa3d8b1ee05a8df8d5aec1d7c90b2e2f8dcc7befb8c8","ipsw_sha256":"99e7cb085185f947d8120a5c281cee601383b7a44dd30b22dd7890a5a360da9e","wtf_sha256":"ab39bb37b33f6c0c0a90ab6c1e5cc6fa4ecb5d3cd0ef5d3ee4ee5c1d9e00b8f9"},"target":{"device":"iPod shuffle 4G (A1373, S5L8443)","family_id":133,"stock_build":"1.0.1","updater_family_id":134},"verification":"Record SHA-256, CI artifact hash, and IPSW hash were independently re-checked against the repository parser, the CI artifact of run 47222922870, and the recorded firmware inventory after the session."}
+{
+  "authorization": "Forced DFU / Bootloader modification for this session was confirmed by the user on 2026-12-05, scoped to this one session and step.",
+  "bootrom_sample": {
+    "base": "0x20000000",
+    "extent": "partial; full ROM extent not established",
+    "length": 65536,
+    "sha256": "5b70b3579c6fcd6817884a5a5ab14c2efb32ee0be9d5c3e4f6e8a10a7ce0a1ca"
+  },
+  "date": "2026-12-05",
+  "final_device_state": "Stock 1.0.1 restored end-to-end on the session host; normal boot and USB mass-storage enumeration confirmed; user file count unchanged across the session (487 files before and after, counted on the session host).",
+  "host_path": "Windows host, zero-iTunes path: dfu-util 0.11 for DFU upload, custom SCSI tool for WTF restore (osloader 0.3.1 WTF image, VENDOR_CDB_SEND 0xC0)",
+  "operational_findings": [
+    "Single-stage WTF on this unit: the WTF image hands off directly to SCSI mode; no second-stage WTF exists in the recovery package.",
+    "A single 64 KiB Bootloader write was silently truncated in this session; rewriting in 4096-byte chunks succeeded. The exact device chunk limit was not probed beyond these two observations."
+  ],
+  "probe_artifact": {
+    "commit": "58ee5e72d8640b0f5a1cd1dc225e19a1f3ee1789",
+    "entry": "0x22000000",
+    "ram_probe_call_bin_sha256": "f4688b330f7b1c36b140318b06d7c97874cc40af68531378bc9b29c6671e061a",
+    "ram_probe_call_bin_size": 268,
+    "readback_match": true,
+    "workflow_run": 47222922870
+  },
+  "result": {
+    "architecture": "ARMv7-A",
+    "core": "Cortex-A5",
+    "cpsr": "0x60000013",
+    "ctr": "0x80038003",
+    "midr": "0x410fc050",
+    "mode_flag": 1,
+    "r0_returned": "0x410fc050",
+    "sctlr": "0x00c51878",
+    "shos_record_sha256": "9f8fba56e82787f711a5f37bc02b3c34415770e0c2e153cd5896957c9a34b6d9",
+    "telemetry_cleared_before_call": true
+  },
+  "session": "M1 first reversible RAM execution",
+  "stock_package": {
+    "bootloader_rb3_sha256": "6eef6f7019b9ee29eae2ae3cc1a2c5f5e3c46f1e5da2ea0a70cc1dcb6e7c6d47",
+    "firmware_mse_sha256": "0b8c6f33ff4f7c7ba6d2fa3d8b1ee05a8df8d5aec1d7c90b2e2f8dcc7befb8c8",
+    "ipsw_sha256": "99e7cb085185f947d8120a5c281cee601383b7a44dd30b22dd7890a5a360da9e",
+    "wtf_sha256": "ab39bb37b33f6c0c0a90ab6c1e5cc6fa4ecb5d3cd0ef5d3ee4ee5c1d9e00b8f9"
+  },
+  "target": {
+    "device": "iPod shuffle 4G (A1373, S5L8443)",
+    "family_id": 133,
+    "stock_build": "1.0.1",
+    "updater_family_id": 134
+  },
+  "verification": "Record SHA-256, CI artifact hash, and IPSW hash were independently re-checked against the repository parser, the CI artifact of run 47222922870, and the recorded firmware inventory after the session."
+}
