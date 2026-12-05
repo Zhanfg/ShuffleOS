@@ -91,6 +91,7 @@ Every address below is categorized strictly by observed evidence. **No unverifie
 - `docs/HARDWARE.md` and `docs/RUST_MIGRATION.md` provisionally target **`armv7a-none-eabi` / `cortex-a5`**.
 - `S5Late-8723/shellcode/Makefile` compiles S5L8443 payloads with **`-march=armv6`** (`arm-none-eabi-gcc`) and uses ARMv6 CP15 cache maintenance (`mcr p15, 0, r0, c7, c5, 0`).
 - **Resolution:** Until real silicon `MIDR` (`c0, c0, 0`) is read via RAM probe (e.g., `0x41...B76...` = ARM1176/ARMv6 vs. `0x41...C05...` = Cortex-A5/ARMv7-A), **all S5L8443 bring-up code MUST compile for `-march=armv6` (`arm-none-eabi`)**, because ARMv6 user/system instructions execute safely on both ARMv6 and ARMv7-A cores without Undefined Instruction aborts from ARMv7-only encodings (such as `movw`/`movt`/`wfi`/`dsb`).
+- **Resolved 2026-12-05:** The M1 device session read the silicon MIDR via the RAM probe: `0x410fc050` — **Cortex-A5 / ARMv7-A** (CTR `0x80038003`, SCTLR `0x00c51878`). The provisional `armv7a-none-eabi` / `cortex-a5` targeting in `HARDWARE.md` / `RUST_MIGRATION.md` was correct. The probe stays on the ARMv6 instruction subset by design; relaxing the `-march=armv6` bring-up constraint is now a deliberate decision, not a silent default. [Session evidence](evidence/s5l8443_m1_session_2026-12-05.json)
 
 ### 4.3 Unverified Hardware Domains (Do Not Guess)
 
