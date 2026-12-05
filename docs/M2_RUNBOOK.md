@@ -39,7 +39,7 @@ The live DFU window contains the structures that keep the session working. The M
 
 ## B. Derive register provenance from the BootROM sample
 
-Analyze the already captured 64 KiB sample offline at base `0x20000000`. Verify the file is exactly 65,536 bytes and its SHA-256 is `5b70b3579c6fcd6817884a5a5ab14c2efb32ee0be9d5c3e4f6e8a10a7ce0a1ca`. The capture is partial and the full ROM extent is open. [M1 session evidence](evidence/s5l8443_m1_session_2026-12-05.json)
+Analyze the already captured 64 KiB sample offline at base `0x20000000`. Verify the file is exactly 65,536 bytes and its SHA-256 is `9ea19181dbe7ec95b73febf4a96caad5fea7e76c2aa243b0d1bb4a1d1ea1e923`. The capture is partial and the full ROM extent is open. [M1 session evidence](evidence/s5l8443_m1_session_2026-12-05.json)
 
 1. Load the sample into a disassembler at the recorded base. Trace the BootROM's DFU initialization, clock setup, and watchdog setup paths. Follow the executed load/store instructions and resolve the full effective addresses from literals, base registers, and offsets. Record instruction offsets relative to the sample base, access direction and width, and any value or mask the code establishes.
 2. Use those BootROM accesses as the primary source for MMIO addresses. Record any corroborating target-specific document and exact section. Distinguish values seen in static initialization from values read back on silicon. Leave unresolved branches, computed addresses, and semantics open. An address appearing only as a literal or on a related chip cannot clear the gate.

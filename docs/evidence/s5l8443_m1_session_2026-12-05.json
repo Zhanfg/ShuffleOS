@@ -4,14 +4,14 @@
     "base": "0x20000000",
     "extent": "partial; full ROM extent not established",
     "length": 65536,
-    "sha256": "5b70b3579c6fcd6817884a5a5ab14c2efb32ee0be9d5c3e4f6e8a10a7ce0a1ca"
+    "sha256": "9ea19181dbe7ec95b73febf4a96caad5fea7e76c2aa243b0d1bb4a1d1ea1e923"
   },
   "date": "2026-12-05",
-  "final_device_state": "Stock 1.0.1 restored end-to-end on the session host; normal boot and USB mass-storage enumeration confirmed; user file count unchanged across the session (487 files before and after, counted on the session host).",
-  "host_path": "Windows host, zero-iTunes path: dfu-util 0.11 for DFU upload, custom SCSI tool for WTF restore (osloader 0.3.1 WTF image, VENDOR_CDB_SEND 0xC0)",
+  "final_device_state": "Stock 1.0.1 restored end-to-end on the session host; normal boot and USB mass-storage enumeration confirmed; user files unchanged across the session (69 files, 1,908,459 bytes, counted on the session host).",
+  "host_path": "Windows host, zero-iTunes path: dfu-util 0.11 delivered the stock WTF.x1233.RELEASE.dfu, then a custom non-admin SCSI tool restored via Apple vendor CDB 0xC6 (subcommands 0x90/0x91/0x92/0x31)",
   "operational_findings": [
     "Single-stage WTF on this unit: the WTF image hands off directly to SCSI mode; no second-stage WTF exists in the recovery package.",
-    "A single 64 KiB Bootloader write was silently truncated in this session; rewriting in 4096-byte chunks succeeded. The exact device chunk limit was not probed beyond these two observations."
+    "A Bootloader.rb3 (kind=1) write in 32 KiB chunks timed out at chunk 0 (winerr=121); rewriting in 4096-byte single-sector chunks succeeded (33/33)."
   ],
   "probe_artifact": {
     "commit": "58ee5e72d8640b0f5a1cd1dc225e19a1f3ee1789",
@@ -35,10 +35,10 @@
   },
   "session": "M1 first reversible RAM execution",
   "stock_package": {
-    "bootloader_rb3_sha256": "6eef6f7019b9ee29eae2ae3cc1a2c5f5e3c46f1e5da2ea0a70cc1dcb6e7c6d47",
-    "firmware_mse_sha256": "0b8c6f33ff4f7c7ba6d2fa3d8b1ee05a8df8d5aec1d7c90b2e2f8dcc7befb8c8",
+    "bootloader_rb3_sha256": "e0c56eed041663a8bd96eae2d2dad2fb5af3ab28f2d096646b62999182e3a133",
+    "firmware_mse_sha256": "a382e9a0add840cc129bb7bf966d7d924ddc33b11f81cb4e28a138ea5861996e",
     "ipsw_sha256": "99e7cb085185f947d8120a5c281cee601383b7a44dd30b22dd7890a5a360da9e",
-    "wtf_sha256": "ab39bb37b33f6c0c0a90ab6c1e5cc6fa4ecb5d3cd0ef5d3ee4ee5c1d9e00b8f9"
+    "wtf_sha256": "af0b898c5888360a7c0c17ceead862d7168217f0a41cccde8253743901991d9b"
   },
   "target": {
     "device": "iPod shuffle 4G (A1373, S5L8443)",
